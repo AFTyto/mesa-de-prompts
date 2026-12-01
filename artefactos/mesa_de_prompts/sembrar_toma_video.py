@@ -61,6 +61,14 @@ def sembrar(n, forzar):
         "estado": "pendiente", "nota_estado": "", "resultados": [],
     }
     item.update(spec.get("extra", {}))
+    if dst.exists():   # con --forzar se preserva lo que aportaron el director y los visores IA (v0.1.1)
+        try:
+            viejo = json.loads(dst.read_text(encoding="utf-8"))
+            for k in ("ficha_ia", "correcciones", "preguntas", "respuestas", "prompt_final", "pedir_prompt", "consideraciones"):
+                if viejo.get(k) not in (None, "", [], {}, 0):
+                    item[k] = viejo[k]
+        except Exception:
+            pass
     dst.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=str(dst.parent), suffix=".tmp")
     with os.fdopen(fd, "w", encoding="utf-8") as f:

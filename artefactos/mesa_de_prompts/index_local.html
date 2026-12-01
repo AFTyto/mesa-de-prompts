@@ -129,6 +129,9 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
 .rutas{display:flex;gap:6px;flex-wrap:wrap}
 .rutas button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
 .ffbox{background:var(--warn-bg);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:14px}
+.ficha{background:var(--man-bg);color:var(--ink);border-radius:10px;padding:10px 14px;font-size:14px;line-height:1.5}
+.ficha b.t{display:block;margin-bottom:4px;color:var(--man)}
+.ficha .sec{margin-top:6px;white-space:pre-wrap}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style></head><body>
 <div class="wrap">
@@ -265,7 +268,7 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
       catch(e){var s=$('#saved');if(s)s.textContent='Error al guardar'}},450)}
   function editText(it,key,val){var p={};p[key]=val;
     if(it.estado==='aprobado'){p.estado='pendiente'}
-    save(it.id,p);var f=$('#final');if(f)f.textContent=finalPrompt(it);renderRail();renderProgress()}
+    save(it.id,p);var f=$('#final');if(f&&f.tagName!=='TEXTAREA')f.textContent=finalPrompt(it);renderRail();renderProgress()}
 
   function imgbox(src,cap,group,idx,wide){
     var box=h('div',{class:'imgbox'+(wide?' wide':''),tabindex:'0',role:'button','aria-label':'Ampliar: '+(cap||'')});
@@ -476,6 +479,7 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
         it.complejidad?h('span',{class:'chip'+(it.complejidad==='alta'?' dep':''),text:'Complejidad '+it.complejidad}):null,
         h('span',{class:'chip',text:cst!=null?'≈ $'+cst.toFixed(2):'coste en créditos de Flow'}),
         it.modo_frames==='inicial_final'?h('span',{class:'chip dep',text:'Frame inicial + final'}):null])]));
+    if(it.ficha_ia)d.appendChild(h('div',{class:'ficha'},[h('b',{class:'t',text:'Lo que concluyen los dos visores IA (Claude + modelo de Google) - compara con lo que ves tú'}),h('div',{class:'sec',text:it.ficha_ia})]));
     if(it.gen_estado==='generando')d.appendChild(h('div',{class:'manbox'},[h('b',{text:'Generando con la API... '}),'Claude la está generando a 360p; aparecerá abajo, al lado del original, en uno o dos minutos.']));
     if(it.gen_estado==='error')d.appendChild(h('div',{class:'ffbox'},[h('b',{text:'No se pudo generar: '}),it.gen_error||'error desconocido',' Avísame y la rehago.']));
     var vo=h('video',{src:it.clip_original,controls:'',playsinline:'',preload:'metadata',loop:''});vo.muted=true;
@@ -488,10 +492,12 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
       it.tira?h('div',{class:'hint',text:'Seis fotogramas repartidos por el corte, de izquierda a derecha.'}):null,
       it.original_texto?h('div',{class:'cap',text:'Original (inglés): '+it.original_texto}):null,
       (it.dialogo&&it.dialogo.length)?h('div',{},[h('b',{text:'Nuestro diálogo'}),h('div',{class:'final',text:it.dialogo.join('\n')})]):null]);
-    var cur=Object.assign({},it.interpretacion||{});
-    var right=h('section',{class:'panel'},[h('h3',{text:'Lo que interpreto de la escena (corrígeme)'})]);
-    INTERP.forEach(function(k){var ta=h('textarea',{class:'mini','aria-label':k[1]});ta.value=cur[k[0]]||'';
-      ta.addEventListener('input',function(){cur[k[0]]=ta.value;save(it.id,reset({interpretacion:Object.assign({},cur)}))});
+    /* Si la tarjeta trae "preguntas" ([{id,q}]), se responden aqui (it.respuestas[id]); si no, el bloque antiguo de interpretacion. */
+    var hayPreg=Array.isArray(it.preguntas)&&it.preguntas.length;
+    var cur=Object.assign({},hayPreg?(it.respuestas||{}):(it.interpretacion||{}));
+    var right=h('section',{class:'panel'},[h('h3',{text:hayPreg?'Preguntas de Claude (escribe tus respuestas)':'Lo que interpreto de la escena (corrígeme)'})]);
+    (hayPreg?it.preguntas.map(function(p){return [p.id,p.q]}):INTERP).forEach(function(k){var ta=h('textarea',{class:'mini','aria-label':k[1]});ta.value=cur[k[0]]||'';
+      ta.addEventListener('input',function(){cur[k[0]]=ta.value;var p={};p[hayPreg?'respuestas':'interpretacion']=Object.assign({},cur);save(it.id,reset(p))});
       right.appendChild(h('div',{class:'fld'},[h('label',{class:'f',text:k[1]}),ta]))});
     d.appendChild(h('div',{class:'cols'},[left,right]));
 
@@ -503,9 +509,7 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
         area('Tus correcciones de acting y emoción (mandan sobre mi interpretación)','correcciones','Ej.: no grita, se le quiebra la voz; él mira al suelo antes de hablar; la sonrisa llega tarde...'),
         area('Qué puede fallar y mejoras que propongo (edítalo)','riesgos','')])]));
 
-    var pp=h('section',{class:'panel'},[h('h3',{text:'Prompt en español: solo se envía cuando lo apruebes'})]);
-    var ta=h('textarea',{class:'prompt',id:'p_es','aria-label':'Prompt en español'});ta.value=it.prompt_es||'';
-    ta.addEventListener('input',function(){editText(it,'prompt_es',ta.value)});pp.appendChild(ta);
+    var pp=h('section',{class:'panel'});
     var tc=h('textarea',{class:'cons',id:'p_cons',placeholder:'Ej.: que ella tarde un segundo en contestar, voz más baja...'});tc.value=it.consideraciones||'';
     tc.addEventListener('input',function(){editText(it,'consideraciones',tc.value)});
     pp.appendChild(h('div',{class:'fld'},[h('label',{class:'f',text:'Consideraciones tuyas (se añaden al final del prompt)'}),tc]));
@@ -530,14 +534,26 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
     pp.appendChild(ff?h('div',{class:'ffbox'},[h('b',{text:'Esta toma usa frame inicial + final. '}),'Estado del frame final: '+(ESTADOS[ff.estado]||ff.estado)+'. ',
         h('button',{class:'ghost',text:'Ir a la tarjeta del frame final',onclick:function(){fase='frames_finales';sel=ff.id;render()}})])
       :h('button',{class:'ghost',title:'Para escenas complejas donde el prompt no basta: crea la tarjeta para generar el frame final con Nano Banana 2.1',text:'Escena compleja: pedir frame final',onclick:function(){crearFrameFinal(it)}}));
-    pp.appendChild(h('label',{class:'f',text:'Prompt final que se enviará'}));pp.appendChild(h('div',{class:'final',id:'final',text:finalPrompt(it)}));
+    /* Generar prompt: Claude no escribe el prompt hasta que lo pides aqui (ahorra contexto). El texto que se envia es SIEMPRE la caja editable (it.prompt_final). */
+    var tienePF=(it.prompt_final||'').trim()!==''||!hayPreg;   /* tarjetas antiguas (sin preguntas) parten de su prompt_es */
+    var pedidoP=it.pedir_prompt;
+    pp.appendChild(h('div',{class:'ffbox'},[h('button',{class:'primary',title:'Claude escribe el prompt con tus respuestas, las correcciones y las consideraciones; aparece abajo para que lo edites',text:tienePF?'Regenerar prompt':'Generar prompt',
+        onclick:function(){save(it.id,reset({pedir_prompt:Date.now()}));renderDetail()}}),
+      pedidoP?h('span',{class:'hint',text:' · Pedido guardado. Dile a Claude «genera los prompts» y aparecerá abajo.'}):null,
+      pedidoP?h('button',{class:'ghost',text:'Quitar pedido',onclick:function(){save(it.id,{pedir_prompt:0});renderDetail()}}):null]));
+    var pf=null;
+    if(tienePF){
+      pp.appendChild(h('label',{class:'f',text:'Prompt final que se enviará (editable: es el texto exacto que se manda)'}));
+      pf=h('textarea',{class:'prompt',id:'final','aria-label':'Prompt final'});pf.value=(it.prompt_final||'').trim()!==''?it.prompt_final:finalPrompt(it);
+      pf.addEventListener('input',function(){editText(it,'prompt_final',pf.value)});pp.appendChild(pf)}
+    var textoFinal=function(){return pf?pf.value:''};
     var st=h('span',{class:'saved',id:'saved'});
     var nota=h('input',{type:'text',id:'nota',placeholder:'Nota si pides cambios...','aria-label':'Nota'});nota.value=it.nota_estado||'';
     nota.addEventListener('input',function(){save(it.id,{nota_estado:nota.value})});
     pp.appendChild(h('div',{class:'row'},[
       h('button',{class:'primary',text:'Aprobar prompt (con el acting)',onclick:function(){save(it.id,{estado:'aprobado',nota_estado:nota.value});renderRail();renderProgress();renderDetail()}}),
       h('button',{class:'danger',text:'Pedir cambios',onclick:function(){save(it.id,{estado:'corregir',nota_estado:nota.value});renderRail();renderProgress();renderDetail()}}),
-      h('button',{class:'ghost',text:'Copiar prompt',onclick:function(e){copiar(finalPrompt(it),e.currentTarget)}}),h('span',{class:'sp'}),st]));
+      h('button',{class:'ghost',text:'Copiar prompt',onclick:function(e){copiar(tienePF?textoFinal():finalPrompt(it),e.currentTarget)}}),h('span',{class:'sp'}),st]));
     pp.appendChild(nota);
     var et=etapa(it);
     pp.appendChild(h('span',{class:'pill '+et.cls,text:et.txt}));

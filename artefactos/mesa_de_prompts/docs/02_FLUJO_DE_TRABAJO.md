@@ -29,13 +29,15 @@ quedan los respaldos `T##_anterior_<motivo>.png`.
 ## 4. Entender la toma (aquí empieza el método profundo)
 
 1. `mapa_acciones.py T##` → una imagen con un fotograma cada 0,5 s. Claude la mira y hace **su propio análisis**.
-2. Claude escribe el **checklist** (`CLIPS/mapa/T##.checklist.json`): preguntas SI/NO y regiones aproximadas.
-3. `checklist_toma.py T##` → `CLIPS/mapa/T##.timeline.txt` con eventos, intervalos, cámara, audio y dudas, y tiras densas de lo incierto.
-4. Claude contrasta, mira las tiras de las dudas y **pregunta a Anton lo que no cuadre** antes de escribir el prompt.
+2. **Segundo visor IA (v0.1.1):** `visor_gemini.py T## [T##...]` manda el corte original con audio a un modelo de Google (clave `GEMINI_API_KEY`, la misma de las imágenes) en dos pasadas (ciega y con contexto de la historia) y guarda `CLIPS/mapa/T##.visor_gemini.json`. Para una duda concreta (recorrido de cámara, puertas, manos): `--pregunta "..."` (≈ $0,02). La coreografía de cámara se pregunta ANTES de escribir el prompt.
+3. Claude contrasta su lectura con la del visor y la del director, y escribe en la tarjeta el campo `ficha_ia` (conclusiones, discrepancias, dudas); la mesa lo pinta arriba de la tarjeta.
+4. Claude deja las dudas como `preguntas` de la tarjeta; el director las contesta en la mesa (`respuestas`). Claude **no escribe el prompt todavía**.
 
 Detalle en `03_METODO_DE_PROMPTS.md`.
 
 ## 5. Escribir el prompt y sembrar la tarjeta
+
+**El prompt se escribe cuando el director pulsa «Generar prompt» (v0.1.1):** la mesa guarda `pedir_prompt`; `cambios_mesa.py` lo avisa («PIDE QUE GENERES EL PROMPT»); Claude lee preguntas respondidas, correcciones y consideraciones, escribe el prompt en `prompt_final` y pone `pedir_prompt` a 0. El `prompt_final` es una caja editable y es EXACTAMENTE el texto que se envía (sin consideraciones ni aditivos añadidos). Las tarjetas antiguas (sin `preguntas`) siguen con `prompt_es`.
 
 Claude escribe el prompt con la estructura fija y las reglas de `REGLAS_PROMPT_OMNI.md`, y lo guarda en un **spec** (`_mesa_local/seed_video/T##.json`).
 `validar_specs.py` lo comprueba (campos, duración 3-15 s, máx. 6 referencias, frame inicial primero, sin etiquetas `@ImageN`, sin palabras que rebajan la emoción, y que cada frase del

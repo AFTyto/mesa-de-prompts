@@ -77,6 +77,9 @@ def aditivos():
 
 
 def prompt_final(it, adit):
+    # Caja editable de la mesa: si existe, ES el texto que se envia, tal cual (sin consideraciones ni aditivos añadidos).
+    if (it.get("prompt_final") or "").strip():
+        return it["prompt_final"].strip()
     p = (it.get("prompt_es") or "").strip()
     if (it.get("consideraciones") or "").strip():
         p += "\n\nConsideraciones: " + it["consideraciones"].strip()

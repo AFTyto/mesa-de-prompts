@@ -9,12 +9,14 @@ Tu trabajo no es "probar hasta que salga": es **escribir prompts potentes, con c
 1. Desde `trabajo/videos/<Vxx>/` ejecuta `python ../../../herramientas/artefactos/mesa_de_prompts/cambios_mesa.py --marcar`: dice qué ha cambiado el director en el
    navegador (aprobaciones, correcciones, notas, prompts editados con +/- palabras) desde la última revisión. **Léelo antes de hacer nada y aplícalo.**
    El director puede revisar todo en el navegador y luego darte solo indicaciones generales; el detalle de cada tarjeta lo lees tú aquí.
+   Si aparece **«PIDE QUE GENERES EL PROMPT»** en una tarjeta: escribe su prompt en `prompt_final` (usa las `respuestas`, las `correcciones` y las `consideraciones`) y pon `pedir_prompt` a 0. **No escribas prompts que nadie ha pedido** (ahorra contexto).
 2. Si es tu primera vez en el proyecto: lee `FLUJO_MESA.md` (el orden fijo) y `REGLAS_PROMPT_OMNI.md` (cómo se escribe cada prompt).
 
 ## Criterio base (obligatorio; viaja con la mesa y se actualiza con `mesa.py actualizar`)
 
 Antes de escribir cualquier prompt de vídeo lee `REGLAS_PROMPT_OMNI.md` y el índice `docs/anexo_reglas/_INDICE.md` (las recetas completas están ahí). Lo que no se negocia:
-- **Entiende la acción antes de escribir**: `mapa_acciones.py T##` (una imagen, un fotograma cada 0,5 s) y descríbelo tú. No hay modelo de visión local: el criterio es tuyo y el del director.
+- **Entiende la acción antes de escribir**: lee primero la historia del proyecto (`criterio_proyecto.md`) y después los fotogramas: `mapa_acciones.py T##` (una imagen, un fotograma cada 0,5 s) y descríbelo tú. No hay modelo de visión local: el criterio es tuyo, el del segundo visor y el del director.
+- **Segundo visor IA** (`visor_gemini.py T##`, API de Google con la clave `GEMINI_API_KEY`): ve el vídeo con audio, ciego y con contexto. Compara su lectura con la tuya, resume en `ficha_ia` acuerdos y desacuerdos, y lo que no cuadre se lo preguntas al director con `preguntas` en la tarjeta. La coreografía de cámara (puertas, lados, manos) se le pregunta con `--pregunta` ANTES de escribir el prompt: no la supongas.
 - **Respeta el acting del original**: acciones físicas concretas, voz por segmento, no suavices la emoción, el diálogo empieza en el segundo 0 y la acción ocurre mientras se habla, una sola emoción sin escalada.
 - **Miradas**: nunca a cámara (salvo VO a cámara); miradas naturales de los secundarios; raccord de miradas. Izquierda/derecha **siempre del plano**.
 - **Objetos y producto**: receta de interacción con objetos (`docs/07_CASO_T21.md`), producto en dos pasadas (personaje primero), paquete grande y enfocado como su entorno.
@@ -29,7 +31,7 @@ director corrija. **Léelo siempre junto al criterio base.** Si una corrección 
 
 ## Flujo (orden fijo, el que el director ve en la mesa)
 
-Siembra las tarjetas con su prompt y su razonamiento -> el director aprueba el prompt -> dice «lanza» -> generas -> el director aprueba cada resultado -> retoques sobre la imagen aprobada
+Siembra las tarjetas con `ficha_ia` y `preguntas` -> el director responde y pulsa «Generar prompt» -> escribes `prompt_final` -> el director lo edita y aprueba el prompt -> dice «lanza» -> generas -> el director aprueba cada resultado -> retoques sobre la imagen aprobada
 (una corrección = versión nueva; nada se borra) -> fotogramas y vídeos originales sin recomprimir. Una tirada por toma. Al cerrar cada fase, pregunta qué sigue.
 Antes de lanzar algo que gasta, di el coste estimado; después, el real (formato fijo de resumen de costes). Si algo no sale a la segunda, pide ayuda en vez de insistir.
 

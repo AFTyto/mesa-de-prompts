@@ -93,6 +93,13 @@ Cómo se hizo (T04, V565):
 7. **Botón «Pedir a Claude»** en cada tarjeta de vídeo (Seedance u Omni): deja el pedido; Anton dice «genera los pedidos»; `pedidos.py` los lista.
 Coste real no medible (la API no lo devuelve): estimar y avisar antes.
 
+## 10. Entender antes de escribir (V569, 1 dic 2026)
+
+- **La historia se lee antes que los fotogramas.** Un beso insistente no es tierno y un «estoy cansada» puede ser un rechazo: sin el contexto, el fotograma engaña.
+- **Dos visores + director:** Claude (mapa de acciones) y el modelo de Google (`visor_gemini.py`, ciego y con contexto) leen la toma; las discrepancias van como `preguntas` al director. Si ciego y contexto difieren, el contexto está sesgando o la toma es ambigua: se pregunta.
+- **La coreografía de cámara se pregunta al visor** (`--pregunta`) antes de escribir; no se supone. En T04 de V569 el spec decía «pomo a la derecha, mano derecha» y era al revés.
+- **El prompt solo se escribe cuando el director pulsa «Generar prompt»** y es el `prompt_final` editable: lo que ve el director es exactamente lo que se envía.
+
 ## Registro de correcciones (añadir aquí cada aprendizaje)
 
 - 24 nov 2026 · T67 v1: Gerardo no se levanta, no suena arrepentido, la amante vuelve al celular → acciones físicas, voz por segmento, no suavizar emoción, fijar mirada de secundarios.
