@@ -1,0 +1,28 @@
+{
+  "personajes": {
+    "hombre": "el hombre de pelo gris y polo negro",
+    "mujer": "la mujer del cárdigan beige y el pelo recogido"
+  },
+  "regiones": {
+    "zona_pesa": {"x": [0.40, 0.90], "y": [0.38, 0.72], "t": [0.0, 3.0]}
+  },
+  "preguntas": [
+    {"id": "pesa_en_mano", "tipo": "cambio_unico", "region": "zona_pesa", "variantes": [
+      "¿El hombre tiene una pesa (mancuerna) agarrada con la mano?",
+      "¿La mano del hombre sostiene una mancuerna?",
+      {"t": "¿La mano del hombre está vacía, sin sostener ninguna pesa?", "inv": true}]},
+    {"id": "mano_sobre_rack", "tipo": "serie", "region": "zona_pesa", "variantes": [
+      "¿Hay una mano del hombre apoyada sobre el estante de pesas?",
+      "¿La mano del hombre está tocando el estante de pesas?",
+      {"t": "¿La mano del hombre está separada del estante de pesas, sin tocarlo?", "inv": true}]},
+    {"id": "mano_toca_mujer", "tipo": "serie", "region": "zona_pesa", "variantes": [
+      "¿La mano del hombre está tocando el cuerpo o la ropa de la mujer?",
+      {"t": "¿La mano del hombre está lejos de la mujer, sin tocarla?", "inv": true}]},
+    {"id": "hombre_mira_abajo", "tipo": "serie", "variantes": [
+      "¿La cabeza del hombre está inclinada hacia abajo?",
+      "¿Los ojos del hombre miran hacia abajo, a sus manos o al estante de pesas?"]},
+    {"id": "hombre_gesto_mano", "tipo": "serie", "variantes": [
+      "¿El hombre tiene una mano levantada a la altura del pecho o más arriba, haciendo un gesto al hablar?"]}
+  ],
+  "genericas": true
+}

@@ -1,0 +1,13 @@
+{
+  "_nota": "Modelos que usan las herramientas. 'en_repo': viaja en git (modelos pequenos). Si no, 'url' (Hugging Face u otra fuente) y 'sha256': mesa.py los descarga solo, y borra los que ya no figuren aqui al actualizar. Para cambiar el escalador: editar esta lista y subir la version.",
+  "modelos": [
+    {
+      "id": "escalador-nomos-2x",
+      "uso": "Escalado 360p -> 1080p al aprobar un clip (receta upscale basic: 65 % Nomos + 35 % lanczos + grano)",
+      "archivo": "escalado/escalador_portable/modelos/2xNomosUni_span_multijpg_ldl.onnx",
+      "en_repo": true,
+      "sha256": "d762a0ff7ad930b8aa98ffd847feba0f084dfe426496f7d741f176f63f9bea11",
+      "origen": "2xNomosUni_span_multijpg_ldl de Phhofm (licencia CC BY 4.0), convertido a ONNX con escalado/escalador_portable/convertir_modelo.py"
+    }
+  ]
+}

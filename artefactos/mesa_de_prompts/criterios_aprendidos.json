@@ -1,0 +1,198 @@
+{
+ "n": 139,
+ "base": 0.669,
+ "rasgos": {
+  "ritmo": {
+   "desc": "palabras por segundo (de la primera a la ultima palabra)",
+   "cortes": [
+    1.4,
+    1.9,
+    2.4
+   ],
+   "tramos": {
+    "0": {
+     "n": 2,
+     "aprobados": 2,
+     "tasa": 0.835
+    },
+    "1": {
+     "n": 16,
+     "aprobados": 9,
+     "tasa": 0.574
+    },
+    "2": {
+     "n": 35,
+     "aprobados": 27,
+     "tasa": 0.766
+    },
+    "3": {
+     "n": 65,
+     "aprobados": 35,
+     "tasa": 0.542
+    }
+   }
+  },
+  "pausa_max": {
+   "desc": "pausa mas larga entre dos palabras (s)",
+   "cortes": [
+    0.4,
+    0.8,
+    1.4
+   ],
+   "tramos": {
+    "0": {
+     "n": 56,
+     "aprobados": 42,
+     "tasa": 0.747
+    },
+    "1": {
+     "n": 22,
+     "aprobados": 11,
+     "tasa": 0.514
+    },
+    "2": {
+     "n": 38,
+     "aprobados": 26,
+     "tasa": 0.683
+    },
+    "3": {
+     "n": 23,
+     "aprobados": 14,
+     "tasa": 0.614
+    }
+   }
+  },
+  "inicio": {
+   "desc": "segundo en que suena la primera palabra",
+   "cortes": [
+    0.3,
+    0.8
+   ],
+   "tramos": {
+    "0": {
+     "n": 16,
+     "aprobados": 6,
+     "tasa": 0.408
+    },
+    "1": {
+     "n": 33,
+     "aprobados": 26,
+     "tasa": 0.781
+    },
+    "2": {
+     "n": 69,
+     "aprobados": 41,
+     "tasa": 0.596
+    }
+   }
+  },
+  "margen_fin": {
+   "desc": "segundos libres entre la ultima palabra y el final del clip",
+   "cortes": [
+    0.25,
+    1.0
+   ],
+   "tramos": {
+    "0": {
+     "n": 8,
+     "aprobados": 4,
+     "tasa": 0.534
+    },
+    "1": {
+     "n": 35,
+     "aprobados": 18,
+     "tasa": 0.523
+    },
+    "2": {
+     "n": 75,
+     "aprobados": 51,
+     "tasa": 0.68
+    }
+   }
+  },
+  "palabras": {
+   "desc": "palabras del dialogo de la toma",
+   "cortes": [
+    8,
+    16
+   ],
+   "tramos": {
+    "0": {
+     "n": 28,
+     "aprobados": 18,
+     "tasa": 0.645
+    },
+    "1": {
+     "n": 49,
+     "aprobados": 31,
+     "tasa": 0.634
+    },
+    "2": {
+     "n": 62,
+     "aprobados": 44,
+     "tasa": 0.708
+    }
+   }
+  },
+  "dur": {
+   "desc": "duracion del clip (s)",
+   "cortes": [
+    6,
+    10
+   ],
+   "tramos": {
+    "0": {
+     "n": 47,
+     "aprobados": 30,
+     "tasa": 0.64
+    },
+    "1": {
+     "n": 50,
+     "aprobados": 33,
+     "tasa": 0.66
+    },
+    "2": {
+     "n": 42,
+     "aprobados": 30,
+     "tasa": 0.712
+    }
+   }
+  },
+  "sobran": {
+   "desc": "alucinaciones (tramos de 3+ palabras que sobran)",
+   "cortes": [
+    1
+   ],
+   "tramos": {
+    "0": {
+     "n": 132,
+     "aprobados": 89,
+     "tasa": 0.674
+    },
+    "1": {
+     "n": 7,
+     "aprobados": 4,
+     "tasa": 0.593
+    }
+   }
+  },
+  "completo": {
+   "desc": "el dialogo suena completo",
+   "cortes": [
+    1
+   ],
+   "tramos": {
+    "0": {
+     "n": 31,
+     "aprobados": 24,
+     "tasa": 0.768
+    },
+    "1": {
+     "n": 108,
+     "aprobados": 69,
+     "tasa": 0.639
+    }
+   }
+  }
+ }
+}

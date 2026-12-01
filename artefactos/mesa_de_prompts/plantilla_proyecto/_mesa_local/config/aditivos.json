@@ -1,0 +1,60 @@
+{
+  "lista": [
+    {
+      "id": "a1",
+      "texto": "Fondo gris 18% liso, sin sombras y sin sombra bajo los pies"
+    },
+    {
+      "id": "a2",
+      "texto": "Piel con poros reales, sin suavizado ni aspecto plástico"
+    },
+    {
+      "id": "a3",
+      "texto": "Ropa idéntica a la referencia: mismo corte, color y largo"
+    },
+    {
+      "id": "a4",
+      "texto": "Rasgos mexicanos naturales (mestizos)"
+    },
+    {
+      "id": "a5",
+      "texto": "Sin maquillaje llamativo ni joyas que no estén en la referencia"
+    },
+    {
+      "id": "a6",
+      "texto": "Manos relajadas y abiertas, sin objetos"
+    },
+    {
+      "id": "a7",
+      "texto": "Misma cara y mismo peinado en los cuatro paneles"
+    },
+    {
+      "id": "a8",
+      "texto": "Cabello con mechones individuales visibles, tejido con trama visible"
+    },
+    {
+      "id": "b1",
+      "texto": "Pared lisa detrás, sin muebles ni objetos"
+    },
+    {
+      "id": "b2",
+      "texto": "Sin desenfoque de fondo, como una foto de móvil cotidiana"
+    },
+    {
+      "id": "b3",
+      "texto": "Retrato de la cintura para arriba, de frente, expresión neutra"
+    },
+    {
+      "id": "amwqx4uj9",
+      "texto": "debe integrar perfectamente en color, proporciones, interaccion con el entorno"
+    },
+    {
+      "id": "amwqx570j",
+      "texto": "no debe colocar los subtitulos"
+    },
+    {
+      "id": "asubs1",
+      "texto": "Elimina los subtítulos superpuestos del fotograma original (letras blancas en mayúsculas, con alguna palabra en amarillo) y reconstruye lo que tapan; no los dibujes en el resultado. Conserva intacto el resto del texto que forme parte de la escena."
+    }
+  ]
+}

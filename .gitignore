@@ -1,0 +1,37 @@
+# --- Repo de la mesa de prompts: solo lo que viaja. Lo de cada proyecto vive en creative/trabajo/ (fuera de este repo).
+__pycache__/
+*.pyc
+.venv/
+.estado/
+*.mp4
+*.mov
+*.webm
+*.zip
+*.pdf
+.env
+.env.*
+
+# personal de quien mantiene / obsoleto / depende de GPU local
+_archivo/
+sistema/
+comfy/
+CONTEXTO_CHAT_MESA.md
+escalado/escalar_comfy.py
+escalado/escalar_seedvr2.py
+escalado/escalar_minimax_h3.py
+escalado/escalar_wan_lowram.py
+escalado/pagina_comparar_escalado.py
+escalado/comparativa_escalado_video.py
+escalado/escalador_portable/_comparacion/
+escalado/escalador_portable/_prueba/
+escalado/escalador_portable/_web/
+omni/rehacer_tomas_v561.py
+artefactos/mesa_de_prompts/describir_toma.py
+artefactos/mesa_de_prompts/checklist_toma.py
+artefactos/mesa_de_prompts/calcular_linea_base.py
+artefactos/mesa_de_prompts/empaquetar_mesa.py
+artefactos/mesa_de_prompts/generar_pdf.py
+artefactos/mesa_de_prompts/index.html
+artefactos/mesa_de_prompts/docs/pdf_*.html
+artefactos/mesa_de_prompts/docs/PLAN_DEL_PDF.md
+artefactos/mesa_de_prompts/docs/linea_base_V565.json

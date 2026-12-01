@@ -1,0 +1,42 @@
+LINEA DE TIEMPO AUTOMATICA de T21 (6.2 s, fotogramas cada 0.25 s). Generada por checklist_toma.py con Qwen3-VL 32B y 8B como segunda opinión; análisis en 155 s.
+Las preguntas las escribió Claude tras mirar el mapa de acciones; el código ajusta los estados y marca la incertidumbre.
+
+EVENTOS (por pregunta; certeza = cuánto mejor explica el cambio que «no cambia nada»):
+- pesa_en_mano: pasa de SI a NO hacia 1.12 s (entre 0.75 y 1.50 s); certeza alta  | 8B discrepa en 0/25 fotogramas
+    (las formulaciones discrepan en: 1.25, 2.25 s)
+- mano_sobre_rack: SI en ningún momento s  | 8B discrepa en 0/25 fotogramas
+    (las formulaciones discrepan en: 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5 s)
+- mano_toca_mujer: SI en 0.50-1.00 s  | 8B discrepa en 7/25 fotogramas (1, 1.25, 1.5, 1.75, 2, 2.25…)
+    (las formulaciones discrepan en: 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25 s)
+- hombre_mira_abajo: SI en ningún momento s  | 8B discrepa en 0/25 fotogramas
+    (las formulaciones discrepan en: 0.5, 0.75, 1, 1.25, 3.5, 3.75, 4.5 s)
+- hombre_gesto_mano: SI en 2.75-3.50 s  | 8B discrepa en 1/25 fotogramas (2.75)
+- boca_hombre: SI en 0.00-0.25, 1.00-2.50, 4.00-5.75 s  | 8B discrepa en 2/25 fotogramas (1, 2.5)
+- anda_hombre: SI en 3.75-4.50 s  | 8B discrepa en 3/25 fotogramas (3.75, 4, 4.25)
+- mira_otro_hombre: SI en 0.00-6.25 s  | 8B discrepa en 1/25 fotogramas (4.25)
+- boca_mujer: SI en ningún momento s  | 8B discrepa en 0/25 fotogramas
+- anda_mujer: SI en ningún momento s  | 8B discrepa en 0/25 fotogramas
+- mira_otro_mujer: SI en 0.00-4.00 s  | 8B discrepa en 0/25 fotogramas
+
+MOVIMIENTO EN LAS REGIONES SEÑALADAS (energía de cambio de píxeles, 0-1; «mueve» si > 0,4):
+- zona_pesa: mueve en 0.25-0.75, 2.50-3.00 s; el resto, quieta
+
+CAMARA (medida por flujo óptico; «la imagen se desliza a un lado» = la cámara gira o sigue hacia el lado contrario):
+- 0.0-2.5 s: fija
+- 2.5-3.0 s: marcado: la imagen se desliza a la derecha
+- 3.0-3.5 s: marcado: la imagen se desliza a la derecha y alejamiento  [poco fiable]
+- 3.5-4.0 s: marcado: la imagen se desliza a la izquierda y alejamiento  [poco fiable]
+- 4.0-4.5 s: suave: alejamiento
+- 4.5-5.0 s: marcado: la imagen se desliza a la izquierda y la imagen se desliza arriba y acercamiento  [poco fiable]
+- 5.0-5.5 s: suave: la imagen se desliza a la izquierda  [poco fiable]
+- 5.5-6.0 s: suave: acercamiento  [poco fiable]
+- 6.0-6.2 s: fija  [poco fiable]
+
+AUDIO:
+- Whisper: But before we touch a single weight, we need to fix what is actually happening inside your body.  [voz de 0.0 a 5.7 s]
+- ElevenLabs: But before we touch a single weight, we need to fix what is actually happening inside your body.  [voz de 0.2 a 5.8 s]
+- Diferencias entre las dos transcripciones: ninguna, coinciden
+- Quién habla (boca abierta): hombre: boca abierta en 0.00-0.25, 1.00-2.50, 4.00-5.75 | mujer: boca abierta en ningún momento
+
+INCERTIDUMBRES (mirar estos intervalos con la tira densa; el resto está resuelto):
+- 0.38-4.88 s (hombre_mira_abajo: formulaciones discrepan; mano_sobre_rack: formulaciones discrepan; mano_toca_mujer: el 8B discrepa; mano_toca_mujer: formulaciones discrepan; pesa_en_mano: formulaciones discrepan; pesa_en_mano: instante del cambio) -> tira densa: CLIPS/mapa/T21_0.375-4.875_p0.2_mapa1.jpg

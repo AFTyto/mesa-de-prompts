@@ -1,0 +1,527 @@
+r"""Mesa de prompts LOCAL (sin la nube de claude.ai: sin limite de tamano, sirve imagenes y VIDEOS en HD).
+
+Uso (desde trabajo/videos/<Vxx>/, que es la carpeta del proyecto):
+    python <repo>\herramientas\artefactos\mesa_de_prompts\servidor_local.py [--puerto 8765] [--no-abrir]
+Abre http://127.0.0.1:8765 en el navegador.
+
+Datos:  <proyecto>/_mesa_local/items/<id>.json   (una pieza por fichero, los mismos campos que la mesa antigua)
+        <proyecto>/_mesa_local/config/{aditivos,fases,personajes}.json   ({"lista": [...]})
+Medios: cualquier ruta relativa de una pieza (ref/..., res/..., TOMAS/B/T48_B_v1.png, VIDEOS/x.mp4) se sirve de
+        <proyecto>/_mesa_local/media/<ruta> y, si no esta, de <proyecto>/<ruta>. Con soporte de Range (videos).
+Claude (u otro script) puede editar los .json directamente: la pagina se refresca sola en 2-3 s.
+Solo escucha en 127.0.0.1.
+"""
+import argparse
+import json
+import mimetypes
+import os
+import re
+import sys
+import tempfile
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+AQUI = Path(__file__).resolve().parent
+LOCK = threading.Lock()
+
+
+def leer(p):
+    d = json.loads(Path(p).read_text(encoding="utf-8"))
+    return d.get("data", d) if isinstance(d, dict) and set(d) <= {"data", "version", "id"} and "data" in d else d
+
+
+def escribir(p, obj):
+    p = Path(p)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(p.parent), suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, p)
+
+
+class Mesa:
+    def __init__(self, proyecto):
+        self.proyecto = Path(proyecto).resolve()
+        self.datos = self.proyecto / "_mesa_local"
+        self.media = self.datos / "media"
+        (self.datos / "items").mkdir(parents=True, exist_ok=True)
+        (self.datos / "config").mkdir(parents=True, exist_ok=True)
+
+    def estado(self):
+        items, stamp = [], 0
+        for p in sorted((self.datos / "items").glob("*.json")):
+            try:
+                d = leer(p)
+            except Exception:
+                continue
+            d["id"] = p.stem
+            items.append(d)
+            stamp = max(stamp, p.stat().st_mtime_ns)
+        cfg = {}
+        for n in ("aditivos", "fases", "personajes"):
+            p = self.datos / "config" / f"{n}.json"
+            cfg[n] = []
+            if p.exists():
+                try:
+                    cfg[n] = leer(p).get("lista", [])
+                except Exception:
+                    pass
+                stamp = max(stamp, p.stat().st_mtime_ns)
+        pl = self.datos / "config" / "lanzador.json"
+        cfg["lanzador"] = {}
+        if pl.exists():
+            try:
+                cfg["lanzador"] = leer(pl)
+            except Exception:
+                pass
+            stamp = max(stamp, pl.stat().st_mtime_ns)
+        lan = None   # estado del lanzador automatico: cambia cada pocos segundos, NO entra en el sello (no fuerza repintar la pagina)
+        pe = self.datos / "lanzador_estado.json"
+        if pe.exists():
+            try:
+                lan = leer(pe)
+            except Exception:
+                pass
+        return {"items": items, "config": cfg, "stamp": str(stamp), "lanzador": lan, "ahora": __import__("time").time()}
+
+    def escribir_doc(self, ruta, op, data):
+        m = re.fullmatch(r"(items|config)/([A-Za-z0-9_.\-]+)", ruta)
+        if not m:
+            raise ValueError("ruta no valida")
+        p = self.datos / m.group(1) / f"{m.group(2)}.json"
+        with LOCK:
+            actual = leer(p) if p.exists() else {}
+            nuevo = dict(data) if op == "set" else {**actual, **data}
+            nuevo.pop("id", None)
+            escribir(p, nuevo)
+
+    def listar_proyectos(self):
+        """Proyectos con mesa (carpetas hermanas con _mesa_local/items), ordenados por fecha de inicio de la mesa."""
+        out = []
+        for d in sorted(self.proyecto.parent.iterdir()):
+            it = d / "_mesa_local" / "items"
+            if not it.is_dir():
+                continue
+            try:
+                ini = (d / "_mesa_local").stat().st_ctime   # creacion (Windows)
+                fich = list(it.glob("*.json"))
+                video = fin = esc = 0
+                ult = 0
+                ahora = __import__("time").time()
+                for f in fich:
+                    ult = max(ult, f.stat().st_mtime)
+                    es_toma = re.fullmatch(r"V_T\d+(?:_H\d+)?", f.stem)   # tomas reales (no variantes de prueba ni VO)
+                    if es_toma:
+                        video += 1
+                    if es_toma or re.fullmatch(r"V_T\d+_VO", f.stem):
+                        try:
+                            dd = leer(f)
+                            if es_toma and dd.get("final"):
+                                fin += 1
+                            e = dd.get("escalando")
+                            if e and ahora - float(e.get("desde", 0)) < 1800:   # escalando/convirtiendo ahora (menos de 30 min)
+                                esc += 1
+                        except Exception:
+                            pass
+                out.append({"nombre": d.name, "inicio": ini, "ultimo": ult, "tomas": video, "terminadas": fin, "escalando": esc,
+                            "activo": d.resolve() == self.proyecto})
+            except Exception:
+                continue
+        out.sort(key=lambda x: x["inicio"])
+        return out
+
+    def promover(self, item, v):
+        """Una variante aprobada (V_T21F, V_T05B...) pasa a ser la toma real: su clip se anade como version nueva APROBADA de la tarjeta V_T## y aprobados.py lo deja en APROBADOS_1080.
+        Las variantes no se sincronizan solas (asi las tarjetas de prueba no pisan la oficial): hay que promoverlas a proposito."""
+        import time as _t
+        m = re.fullmatch(r"V_T(\d+)([A-Za-z][A-Za-z0-9]*)", item)
+        if not m:
+            raise ValueError("solo se promueven las variantes (V_T21F, V_T05B...)")
+        real = f"V_T{m.group(1)}"
+        pv, pr = self.datos / "items" / f"{item}.json", self.datos / "items" / f"{real}.json"
+        if not pv.exists() or not pr.exists():
+            raise ValueError(f"falta la tarjeta {item if not pv.exists() else real}")
+        with LOCK:
+            dv, dr = leer(pv), leer(pr)
+            res = [r for r in dv.get("resultados", []) if int(r.get("v", 0)) == int(v)]
+            if not res:
+                raise ValueError(f"{item} no tiene la version v{v}")
+            r = dict(res[0])
+            if not (self.proyecto / str(r.get("path", ""))).exists():
+                raise ValueError("falta el archivo del clip")
+            nv = max([int(x.get("v", 0)) for x in dr.get("resultados", [])] + [0]) + 1
+            r.update({"v": nv, "estado": "aprobado", "origen": f"variante {item} v{v}", "nota": f"Promovida desde la variante {item} (v{v}) por Anton."})
+            r.pop("final", None)
+            dr.setdefault("resultados", []).append(r)
+            dr["upd"] = int(_t.time() * 1000)
+            for x in dv["resultados"]:
+                if int(x.get("v", 0)) == int(v):
+                    x["promovida_a"] = f"{real} v{nv}"
+            dv["upd"] = int(_t.time() * 1000)
+            escribir(pr, dr)
+            escribir(pv, dv)
+        return real, nv
+
+    # ---- contador de tiempo (estimado, no perfecto): la pagina manda cada ~30 s los segundos en que Anton estuvo ACTIVO en una fase/toma
+    def tiempo_sumar(self, fase, item, seg):
+        """Suma seg (como mucho 120 por aviso) a la fase y a la toma, y al dia de hoy. Fichero <proyecto>/_mesa_local/tiempos.json (no es de items/ ni config/: no repinta la pagina)."""
+        import time as _t
+        seg = max(0, min(int(seg), 120))
+        fase = re.sub(r"[^A-Za-z0-9_\-]", "", str(fase))[:40] or "sin_fase"
+        item = re.sub(r"[^A-Za-z0-9_\-]", "", str(item))[:60]
+        if not seg:
+            return
+        hoy = _t.strftime("%Y-%m-%d")
+        p = self.datos / "tiempos.json"
+        with LOCK:
+            d = leer(p) if p.exists() else {}
+            fa = d.setdefault("fases", {})
+            fa[fase] = fa.get(fase, 0) + seg
+            di = d.setdefault("dias", {}).setdefault(hoy, {})
+            di[fase] = di.get(fase, 0) + seg
+            if item:
+                to = d.setdefault("tomas", {})
+                to[item] = to.get(item, 0) + seg
+            escribir(p, d)
+
+    def tiempos_resumen(self):
+        """Resumen del proyecto activo (por fase, hoy, tomas que mas tiempo llevaron) y totales de TODAS las mesas (carpetas hermanas con tiempos.json)."""
+        import time as _t
+        hoy = _t.strftime("%Y-%m-%d")
+        nombres = {}
+        orden = []
+        pf = self.datos / "config" / "fases.json"
+        if pf.exists():
+            try:
+                for f in leer(pf).get("lista", []):
+                    nombres[f["id"]] = f.get("nombre", f["id"])
+                    orden.append(f["id"])
+            except Exception:
+                pass
+        p = self.datos / "tiempos.json"
+        d = leer(p) if p.exists() else {}
+        fases = d.get("fases", {})
+        dia = d.get("dias", {}).get(hoy, {})
+        ids = orden + [k for k in fases if k not in orden]
+        lista = [{"id": k, "nombre": nombres.get(k, k), "seg": fases.get(k, 0), "hoy": dia.get(k, 0)} for k in ids if fases.get(k, 0) or dia.get(k, 0)]
+        tomas = sorted(d.get("tomas", {}).items(), key=lambda kv: -kv[1])[:6]
+        tit = {}
+        for k, _ in tomas:
+            try:
+                tit[k] = leer(self.datos / "items" / f"{k}.json").get("titulo", k)
+            except Exception:
+                tit[k] = k
+        todos = []
+        for q in sorted(self.proyecto.parent.iterdir()):
+            pt = q / "_mesa_local" / "tiempos.json"
+            if not pt.is_file():
+                continue
+            try:
+                dq = leer(pt)
+            except Exception:
+                continue
+            fq = dq.get("fases", {})
+            todos.append({"nombre": q.name, "seg": sum(fq.values()), "hoy": sum(dq.get("dias", {}).get(hoy, {}).values()),
+                          "fases": fq, "activo": q.resolve() == self.proyecto})
+        return {"proyecto": self.proyecto.name, "total": sum(fases.values()), "hoy": sum(dia.values()), "fases": lista,
+                "tomas": [{"id": k, "titulo": tit[k], "seg": s} for k, s in tomas], "todos": todos}
+
+    def resolver(self, rel):
+        rel = unquote(rel).lstrip("/")
+        if not rel or ".." in Path(rel).parts:
+            return None
+        for base in (self.media, self.proyecto):
+            p = (base / rel).resolve()
+            if base in p.parents and p.is_file():
+                return p
+        return None
+
+
+class Handler(BaseHTTPRequestHandler):
+    mesa = None
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def _json(self, obj, code=200):
+        b = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        if u.path in ("/", "/index.html"):
+            b = (AQUI / "index_local.html").read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(b)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(b)
+            return
+        if u.path == "/api/state":
+            return self._json(self.mesa.estado())
+        if u.path == "/api/proyectos":
+            return self._json({"proyectos": self.mesa.listar_proyectos(), "activo": self.mesa.proyecto.name})
+        if u.path == "/api/guion":
+            sys.path.insert(0, str(AQUI))
+            from transcribir_tomas import informe_guion
+            return self._json(informe_guion(self.mesa.proyecto))
+        if u.path == "/api/tiempos":
+            return self._json(self.mesa.tiempos_resumen())
+        if u.path == "/api/version":
+            return self._json(version_info())
+        p = self.mesa.resolver(u.path)
+        if not p:
+            return self._json({"error": "no existe", "ruta": u.path}, 404)
+        size = p.stat().st_size
+        ctype = mimetypes.guess_type(str(p))[0] or "application/octet-stream"
+        rng = self.headers.get("Range")
+        ini, fin, code = 0, size - 1, 200
+        if rng:
+            m = re.fullmatch(r"bytes=(\d*)-(\d*)", rng.strip())
+            if m:
+                if m.group(1):
+                    ini = int(m.group(1))
+                    fin = int(m.group(2)) if m.group(2) else size - 1
+                elif m.group(2):
+                    ini = max(0, size - int(m.group(2)))
+                fin = min(fin, size - 1)
+                if ini > fin:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                code = 206
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(fin - ini + 1))
+        self.send_header("Cache-Control", "no-cache")
+        if code == 206:
+            self.send_header("Content-Range", f"bytes {ini}-{fin}/{size}")
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        try:
+            with open(p, "rb") as f:
+                f.seek(ini)
+                resto = fin - ini + 1
+                while resto > 0:
+                    b = f.read(min(1 << 20, resto))
+                    if not b:
+                        break
+                    self.wfile.write(b)
+                    resto -= len(b)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        if u.path == "/api/subir":
+            # sube un video/imagen generado fuera (p. ej. Flow) a TOMAS/FLOW/<titulo>/<nombre>; sin limite de tamano
+            q = parse_qs(u.query)
+            tit = re.sub(r"[^A-Za-z0-9_\-]", "_", q.get("titulo", ["x"])[0]) or "x"
+            nombre = re.sub(r"[^A-Za-z0-9_.\-]", "_", q.get("nombre", ["clip.mp4"])[0]) or "clip.mp4"
+            carpeta = self.mesa.proyecto / "TOMAS" / "FLOW" / tit
+            carpeta.mkdir(parents=True, exist_ok=True)
+            dst = carpeta / nombre
+            k = 1
+            while dst.exists():
+                dst = carpeta / f"{dst.stem.split('__')[0]}__{k}{dst.suffix}"
+                k += 1
+            try:
+                n = int(self.headers.get("Content-Length", "0"))
+                resto = n
+                with open(dst, "wb") as f:
+                    while resto > 0:
+                        b = self.rfile.read(min(1 << 20, resto))
+                        if not b:
+                            break
+                        f.write(b)
+                        resto -= len(b)
+                if resto > 0:
+                    dst.unlink(missing_ok=True)
+                    return self._json({"error": "subida incompleta"}, 400)
+            except Exception as e:
+                return self._json({"error": str(e)}, 500)
+            return self._json({"ok": True, "path": dst.relative_to(self.mesa.proyecto).as_posix(), "bytes": n})
+        if u.path == "/api/mapa-imagen":
+            # genera MAPA_PLANOS.png/.jpg (una sola imagen con todos los planos) y MAPA_PLANOS.html
+            import subprocess
+            try:
+                r = subprocess.run([sys.executable, str(AQUI / "mapa_planos.py"), "--imagen"], cwd=str(self.mesa.proyecto),
+                                   capture_output=True, text=True, timeout=600)
+            except Exception as e:
+                return self._json({"error": str(e)}, 500)
+            if r.returncode != 0:
+                return self._json({"error": (r.stderr or r.stdout)[-600:]}, 500)
+            png, jpg = self.mesa.proyecto / "MAPA_PLANOS.png", self.mesa.proyecto / "MAPA_PLANOS.jpg"
+            return self._json({"ok": True, "png": "MAPA_PLANOS.png", "jpg": "MAPA_PLANOS.jpg", "mb_png": round(png.stat().st_size / 1e6, 1),
+                               "mb_jpg": round(jpg.stat().st_size / 1e6, 1), "salida": r.stdout.strip()[-300:]})
+        if u.path == "/api/promover":
+            try:
+                n = int(self.headers.get("Content-Length", "0"))
+                c = json.loads(self.rfile.read(n).decode("utf-8"))
+                real, nv = self.mesa.promover(str(c.get("item", "")), int(c.get("v", 0)))
+                from aprobados import sincronizar_en_hilo
+                sincronizar_en_hilo(self.mesa.proyecto, real)
+            except Exception as e:
+                return self._json({"error": str(e)}, 400)
+            return self._json({"ok": True, "toma": real, "v": nv})
+        if u.path == "/api/tiempo":
+            try:
+                n = int(self.headers.get("Content-Length", "0"))
+                c = json.loads(self.rfile.read(n).decode("utf-8"))
+                self.mesa.tiempo_sumar(c.get("fase", ""), c.get("item", ""), c.get("seg", 0))
+            except Exception as e:
+                return self._json({"error": str(e)}, 400)
+            return self._json({"ok": True})
+        if u.path == "/api/proyecto":
+            # cambia el proyecto activo en vivo (solo carpetas hermanas con mesa); las tareas ya lanzadas conservan su ruta
+            try:
+                n = int(self.headers.get("Content-Length", "0"))
+                nombre = json.loads(self.rfile.read(n).decode("utf-8")).get("nombre", "")
+                if not re.fullmatch(r"[A-Za-z0-9_\-]+", nombre):
+                    return self._json({"error": "nombre no valido"}, 400)
+                dest = self.mesa.proyecto.parent / nombre
+                if not (dest / "_mesa_local" / "items").is_dir():
+                    return self._json({"error": "ese proyecto no tiene mesa"}, 404)
+                Handler.mesa = Mesa(dest)
+            except Exception as e:
+                return self._json({"error": str(e)}, 400)
+            return self._json({"ok": True, "activo": nombre})
+        m = re.fullmatch(r"/api/doc/(.+)", u.path)
+        if not m:
+            return self._json({"error": "ruta"}, 404)
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+            cuerpo = json.loads(self.rfile.read(n).decode("utf-8"))
+            ruta = unquote(m.group(1))
+            data = cuerpo.get("data", {})
+            sin_sync = bool(data.pop("_sin_sync", False)) if isinstance(data, dict) else True
+            self.mesa.escribir_doc(ruta, cuerpo.get("op", "update"), data)
+            mm = re.fullmatch(r"items/(V_T\d+(?:_H\d+|_VO)?)", ruta)   # tambien las variantes de hook (V_T01_H3)
+            if mm and not sin_sync and isinstance(data, dict) and "resultados" in data:
+                # un clip aprobado (o subido desde Flow) pasa solo a APROBADOS_1080/<Vxx>_T##.mp4 (aprobados.py)
+                sys.path.insert(0, str(AQUI))
+                from aprobados import sincronizar_en_hilo
+                sincronizar_en_hilo(self.mesa.proyecto, mm.group(1))
+            mi = re.fullmatch(r"items/([A-Za-z0-9_]+)", ruta)
+            if mi and not mm and not sin_sync and isinstance(data, dict) and "resultados" in data:
+                # una imagen aprobada (selfie, hoja, escenario, paquete) pasa sola a CAST/ o ENV/ (aprobados_imagenes.py)
+                sys.path.insert(0, str(AQUI))
+                from aprobados_imagenes import sincronizar_en_hilo as sincronizar_imagen_en_hilo
+                sincronizar_imagen_en_hilo(self.mesa.proyecto, mi.group(1))
+        except Exception as e:
+            return self._json({"error": str(e)}, 400)
+        self._json({"ok": True})
+
+
+class Servidor(ThreadingHTTPServer):
+    allow_reuse_address = False   # en Windows SO_REUSEADDR deja arrancar dos servidores en el mismo puerto (y contesta el viejo)
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        # el navegador cierra o aborta conexiones (pestanas, recargas, video que salta): no es un fallo del servidor
+        exc = sys.exc_info()[1]
+        if isinstance(exc, (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
+
+
+_VER = {"t": 0, "d": {}}
+
+
+def version_info():
+    """Version instalada de las herramientas y si hay una nueva en el repo (git fetch, como mucho cada 30 min; sin red no pasa nada)."""
+    import subprocess, time as _t
+    raiz = AQUI.parents[1]
+    if _t.time() - _VER["t"] < 1800 and _VER["d"]:
+        return _VER["d"]
+    d = {"version": "?", "nueva": False}
+    try:
+        d["version"] = (raiz / "VERSION").read_text(encoding="utf-8").strip()
+        subprocess.run(["git", "-C", str(raiz), "fetch", "--quiet"], capture_output=True, timeout=20)
+        n = subprocess.run(["git", "-C", str(raiz), "rev-list", "--count", "HEAD..@{u}"], capture_output=True, text=True, timeout=10).stdout.strip()
+        d["nueva"] = n.isdigit() and int(n) > 0
+        d["pendientes"] = int(n) if n.isdigit() else 0
+    except Exception:
+        pass
+    _VER["t"], _VER["d"] = _t.time(), d
+    return d
+
+
+def vigilar_stt():
+    """Cada ~20 s busca resultados de la tarjeta con dialogo que aun no tengan transcripcion (`stt`) y los transcribe en segundo plano (ElevenLabs, tiempos por palabra) para compararlos
+    con lo que debian decir. Claude escribe los resultados directo a disco, asi que no se puede esperar a que la pagina guarde. Maximo 2 intentos por clip y 4 tarjetas a la vez por barrido."""
+    import time as _t
+    sys.path.insert(0, str(AQUI))
+    intentos = {}
+    while True:
+        _t.sleep(20)
+        try:
+            from transcribir_tomas import transcribir_en_hilo
+            m = Handler.mesa
+            if not m:
+                continue
+            lanzadas = 0
+            for f in sorted((m.datos / "items").glob("V_T*.json")):
+                if lanzadas >= 4:
+                    break
+                d = leer(f)
+                if not d.get("dialogo"):
+                    continue
+                for r in d.get("resultados", []):
+                    ruta = str(r.get("path", ""))
+                    if r.get("stt") or not re.search(r"\.(mp4|mov|webm)$", ruta, re.I) or not (m.proyecto / ruta).exists():
+                        continue
+                    k = (str(m.proyecto), f.stem, r.get("v"))
+                    if intentos.get(k, 0) >= 2:
+                        continue
+                    intentos[k] = intentos.get(k, 0) + 1
+                    transcribir_en_hilo(m.proyecto, f.stem)
+                    lanzadas += 1
+                    break
+        except Exception:
+            pass
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--proyecto", default=".")
+    ap.add_argument("--puerto", type=int, default=8765)
+    ap.add_argument("--no-abrir", action="store_true")
+    a = ap.parse_args()
+    Handler.mesa = Mesa(a.proyecto)
+    try:
+        srv = Servidor(("127.0.0.1", a.puerto), Handler)
+    except OSError:
+        print(f"El puerto {a.puerto} ya esta en uso: probablemente la mesa ya esta abierta en http://127.0.0.1:{a.puerto}")
+        if not a.no_abrir:
+            webbrowser.open(f"http://127.0.0.1:{a.puerto}")
+        return
+    url = f"http://127.0.0.1:{a.puerto}"
+    print(f"Mesa de prompts local: {url}   (proyecto: {Handler.mesa.proyecto})   Ctrl+C para cerrar")
+    threading.Thread(target=vigilar_stt, daemon=True).start()
+    if not a.no_abrir:
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

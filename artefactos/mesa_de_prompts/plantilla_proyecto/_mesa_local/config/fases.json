@@ -1,0 +1,44 @@
+{
+  "lista": [
+    {
+      "id": "retratos",
+      "nombre": "1 · Retratos selfie"
+    },
+    {
+      "id": "hojas",
+      "nombre": "2 · Hojas de personaje"
+    },
+    {
+      "id": "voces",
+      "nombre": "3 · Voces"
+    },
+    {
+      "id": "escenarios",
+      "nombre": "4 · Escenarios"
+    },
+    {
+      "id": "producto",
+      "nombre": "5 · Paquete de Selvia"
+    },
+    {
+      "id": "swapA",
+      "nombre": "6 · Tomas: swap de personaje"
+    },
+    {
+      "id": "broll",
+      "nombre": "7 · B-roll (animaciones y tomas mudas)"
+    },
+    {
+      "id": "video",
+      "nombre": "8 · Tomas de vídeo (Omni / Flow)"
+    },
+    {
+      "id": "frames_finales",
+      "nombre": "8b · Frames finales"
+    },
+    {
+      "id": "pruebas",
+      "nombre": "Pruebas (fuera del flujo)"
+    }
+  ]
+}

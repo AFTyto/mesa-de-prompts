@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Escalador a 1080</title>
+<style>
+body{font-family:system-ui,Segoe UI,sans-serif;background:#14181a;color:#e8eeea;margin:0;padding:24px}
+.c{max-width:980px;margin:auto}h1{font-size:22px;margin:0 0 4px}p.s{color:#9aa8a0;margin:0 0 18px}
+.caja{background:#1d2427;border:1px solid #2c373b;border-radius:10px;padding:16px;margin-bottom:16px}
+button,select{background:#1f6f54;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:14px;cursor:pointer}
+select{background:#2c373b}button:disabled{opacity:.45;cursor:default}
+.barra{height:12px;background:#2c373b;border-radius:6px;overflow:hidden;margin:10px 0}.barra i{display:block;height:100%;width:0;background:#3fbf8f;transition:width .3s}
+.vid{display:grid;grid-template-columns:1fr 1fr;gap:14px}video{width:100%;background:#000;border-radius:6px;max-height:70vh}
+.ok{color:#6fe0b0}.mal{color:#ff8a80}code{background:#2c373b;padding:1px 5px;border-radius:4px}
+#zona{border:2px dashed #3a4a4f;border-radius:10px;padding:26px;text-align:center;color:#9aa8a0}#zona.sobre{border-color:#3fbf8f;color:#e8eeea}
+</style></head><body><div class="c">
+<h1>Escalador a 1080</h1>
+<p class="s">Sube un video vertical en 360p o 720p y se lleva a 1080x1920 con 2xNomosUni + lanczos (sin ComfyUI). Si ya es 1080, se copia sin tocar.</p>
+<div class="caja">
+ <div id="zona">Arrastra aquí un video .mp4 o <input type="file" id="f" accept="video/*"></div>
+ <p id="info" style="margin:10px 0 0"></p>
+ <p style="margin:12px 0 0">Motor: <select id="motor"><option value="auto">automático (GPU si hay)</option><option value="dml">DirectML (AMD / NVIDIA / Intel)</option><option value="cuda">CUDA</option><option value="cpu">CPU</option></select>
+ <button id="go" disabled>Escalar a 1080</button></p>
+ <div class="barra"><i id="b"></i></div><div id="msg"></div>
+</div>
+<div class="vid" id="vids" style="display:none">
+ <div class="caja"><b>Original</b> <span id="to"></span><video id="vo" controls></video></div>
+ <div class="caja"><b>1080</b> <span id="ts"></span><video id="vs" controls></video><p><a id="dl" style="color:#6fe0b0" download>Descargar</a></p></div>
+</div>
+</div>
+<script>
+const $=i=>document.getElementById(i);let nombre=null,timer=null;
+function dimsDe(v,el){v.onloadedmetadata=()=>{el.textContent=v.videoWidth+"x"+v.videoHeight+" ("+Math.min(v.videoWidth,v.videoHeight)+"p)"}}
+async function subir(file){
+ $("msg").textContent="subiendo...";$("go").disabled=true;
+ const r=await fetch("/subir?nombre="+encodeURIComponent(file.name),{method:"POST",body:file});const j=await r.json();nombre=j.nombre;
+ $("info").textContent=nombre+" ("+(j.bytes/1e6).toFixed(1)+" MB)";$("msg").textContent="listo para escalar";$("go").disabled=false;
+ $("vids").style.display="grid";$("vo").src="/entrada/"+encodeURIComponent(nombre);dimsDe($("vo"),$("to"));$("vs").removeAttribute("src");$("ts").textContent="";$("b").style.width="0"}
+$("f").onchange=e=>e.target.files[0]&&subir(e.target.files[0]);
+const z=$("zona");z.ondragover=e=>{e.preventDefault();z.classList.add("sobre")};z.ondragleave=()=>z.classList.remove("sobre");
+z.ondrop=e=>{e.preventDefault();z.classList.remove("sobre");e.dataTransfer.files[0]&&subir(e.dataTransfer.files[0])};
+$("go").onclick=async()=>{
+ $("go").disabled=true;await fetch("/escalar?nombre="+encodeURIComponent(nombre)+"&motor="+$("motor").value,{method:"POST"});
+ timer=setInterval(async()=>{
+  const j=await(await fetch("/estado?f="+encodeURIComponent(nombre))).json();const p=j.progreso||{};
+  $("b").style.width=(100*(p.fraccion||0))+"%";
+  if(j.estado==="trabajando")$("msg").textContent=(p.entrada?"entrada "+p.entrada+" · ":"")+(p.texto||j.mensaje);
+  else{clearInterval(timer);$("go").disabled=false;
+   if(j.estado==="listo"){$("b").style.width="100%";$("msg").innerHTML='<span class="ok">'+j.mensaje+'</span>';
+    $("vs").src="/salida/"+encodeURIComponent(j.salida);dimsDe($("vs"),$("ts"));$("dl").href="/salida/"+encodeURIComponent(j.salida);$("dl").download=j.salida}
+   else $("msg").innerHTML='<span class="mal">'+j.mensaje+'</span>'}
+ },700)}
+</script></body></html>

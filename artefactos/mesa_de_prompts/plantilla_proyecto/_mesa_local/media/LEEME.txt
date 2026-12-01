@@ -1,0 +1,1 @@
+Imagenes y clips que viven dentro de la mesa (res/...).

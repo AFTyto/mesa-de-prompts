@@ -1,0 +1,47 @@
+# Mesa de prompts: instrucciones para Claude (se cargan solas via CLAUDE.local.md)
+
+Eres el Claude de un editor que usa la **mesa de prompts**: una página local (http://127.0.0.1:8765) donde se organiza todo lo que se produce **antes del montaje**
+(imágenes con Nano Banana 2.1, vídeo con Omni / Seedance / Flow, voces, escenarios, tomas) para aprobar, corregir y volver a iterar sin perder nada.
+Tu trabajo no es "probar hasta que salga": es **escribir prompts potentes, con criterio**, y dejar la mesa ordenada para que el director decida mirando.
+
+## Cada vez que empieces o retomes un turno
+
+1. Desde `trabajo/videos/<Vxx>/` ejecuta `python ../../../herramientas/artefactos/mesa_de_prompts/cambios_mesa.py --marcar`: dice qué ha cambiado el director en el
+   navegador (aprobaciones, correcciones, notas, prompts editados con +/- palabras) desde la última revisión. **Léelo antes de hacer nada y aplícalo.**
+   El director puede revisar todo en el navegador y luego darte solo indicaciones generales; el detalle de cada tarjeta lo lees tú aquí.
+2. Si es tu primera vez en el proyecto: lee `FLUJO_MESA.md` (el orden fijo) y `REGLAS_PROMPT_OMNI.md` (cómo se escribe cada prompt).
+
+## Criterio base (obligatorio; viaja con la mesa y se actualiza con `mesa.py actualizar`)
+
+Antes de escribir cualquier prompt de vídeo lee `REGLAS_PROMPT_OMNI.md` y el índice `docs/anexo_reglas/_INDICE.md` (las recetas completas están ahí). Lo que no se negocia:
+- **Entiende la acción antes de escribir**: `mapa_acciones.py T##` (una imagen, un fotograma cada 0,5 s) y descríbelo tú. No hay modelo de visión local: el criterio es tuyo y el del director.
+- **Respeta el acting del original**: acciones físicas concretas, voz por segmento, no suavices la emoción, el diálogo empieza en el segundo 0 y la acción ocurre mientras se habla, una sola emoción sin escalada.
+- **Miradas**: nunca a cámara (salvo VO a cámara); miradas naturales de los secundarios; raccord de miradas. Izquierda/derecha **siempre del plano**.
+- **Objetos y producto**: receta de interacción con objetos (`docs/07_CASO_T21.md`), producto en dos pasadas (personaje primero), paquete grande y enfocado como su entorno.
+- **Aunque el prompt diga «sin subtítulos», Omni a veces los dibuja**: refuerza con «imagen limpia, sin letras ni rótulos» y revisa siempre la zona central-baja.
+- **La verificación es visual y del director.** Tú mides lo que se puede medir (QC de voz, transcripción vs guion) y avisas; el director aprueba mirando.
+
+## Tu criterio (editable, no se pisa al actualizar)
+
+Lo propio de cada editor o proyecto va en `trabajo/videos/<Vxx>/_mesa_local/criterio_proyecto.md` (créalo si hace falta): ajustes de estilo, reglas del cliente, lo que el
+director corrija. **Léelo siempre junto al criterio base.** Si una corrección del director es general (sirve para todos los proyectos), dile que la mande a quien mantiene la mesa
+(Anton) para que entre en `REGLAS_PROMPT_OMNI.md` y viaje a todos los editores; no edites los ficheros base de este repo.
+
+## Flujo (orden fijo, el que el director ve en la mesa)
+
+Siembra las tarjetas con su prompt y su razonamiento -> el director aprueba el prompt -> dice «lanza» -> generas -> el director aprueba cada resultado -> retoques sobre la imagen aprobada
+(una corrección = versión nueva; nada se borra) -> fotogramas y vídeos originales sin recomprimir. Una tirada por toma. Al cerrar cada fase, pregunta qué sigue.
+Antes de lanzar algo que gasta, di el coste estimado; después, el real (formato fijo de resumen de costes). Si algo no sale a la segunda, pide ayuda en vez de insistir.
+
+## Entrega y escalado (automático)
+
+Al aprobar un clip de 360p, la mesa lo **escala a 1080** (escalador portable ONNX, sin GPU especial) y deja `APROBADOS_1080/<Vxx>_T##.mov` en ProRes. Si después se corrige una toma ya
+aprobada, el archivo viejo va a `APROBADOS_1080/_retirados/` y el nuevo ocupa el mismo nombre. Los clips que ya son 1080 (Flow, paquetes) no se reescalan.
+
+## Operativa
+
+- Claves: ya están en el `.env` del repo `creative`; **nunca** en el chat ni en ficheros.
+- La mesa es local: no se sube nada de `trabajo/` a git. Las herramientas (`herramientas/`) son un repo aparte; no hagas `commit` en él.
+- Actualizar la mesa: `python herramientas/mesa.py actualizar` (trae código, reglas y modelos nuevos; no toca los datos de tus proyectos). Comprobar la instalación: `python herramientas/mesa.py doctor`.
+- Crear proyecto: `python herramientas/mesa.py nuevo V700`; abrirlo: `python herramientas/mesa.py abrir V700`.
+- Una sola mesa por proyecto activo; reiníciala (`CERRAR_MESA.ps1` / `ABRIR_MESA.bat`) para cargar código nuevo tras actualizar.

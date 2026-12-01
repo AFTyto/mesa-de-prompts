@@ -1,0 +1,1 @@
+Ver docs/02_FLUJO_DE_TRABAJO.md y docs/01_LA_MESA.md (carpetas del proyecto).

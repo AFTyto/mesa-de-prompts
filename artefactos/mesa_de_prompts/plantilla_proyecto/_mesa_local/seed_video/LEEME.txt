@@ -1,0 +1,1 @@
+Specs de las tomas de video (T01.json, ...) antes de sembrarlas.

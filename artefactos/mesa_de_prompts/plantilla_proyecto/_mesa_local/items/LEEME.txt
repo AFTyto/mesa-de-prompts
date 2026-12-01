@@ -1,0 +1,1 @@
+Una tarjeta por fichero (V_T01.json, ...). Las crea Claude o sembrar_toma_video.py.
