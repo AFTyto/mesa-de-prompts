@@ -132,8 +132,10 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
 .ficha{background:var(--man-bg);color:var(--ink);border-radius:10px;padding:10px 14px;font-size:14px;line-height:1.5}
 .ficha b.t{display:block;margin-bottom:4px;color:var(--man)}
 .ficha .sec{margin-top:6px;white-space:pre-wrap}
+#vercorner{position:fixed;right:10px;bottom:6px;font-size:12px;color:var(--muted,#888);opacity:.8;pointer-events:none;z-index:5}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style></head><body>
+<span id="vercorner" title="Versión instalada de la mesa"></span>
 <div class="wrap">
   <header class="top">
     <div>
@@ -675,7 +677,7 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
   window.addEventListener('pagehide',flushT);
   $('#btnt').addEventListener('click',function(){var pn=$('#tpanel');pn.hidden=!pn.hidden;flushT();setTimeout(cargaT,500)});
   cargaT();
-  function cargaV(){fetch('/api/version',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){var c=$('#verchip');if(!c)return;c.style.display=j.nueva?'':'none';c.textContent='⬆ Nueva actualización v'+(j.remota||'?')+' (tienes v'+j.version+')'}).catch(function(){})}
+  function cargaV(){fetch('/api/version',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){var vc=$('#vercorner');if(vc)vc.textContent='Mesa v'+j.version;var c=$('#verchip');if(!c)return;c.style.display=j.nueva?'':'none';c.textContent='⬆ Nueva actualización v'+(j.remota||'?')+' (tienes v'+j.version+')'}).catch(function(){})}
   cargaV();setInterval(cargaV,1800000);
   /* ---- Guion completo: cada frase del guion contra la transcripcion (con tiempos por palabra) de los clips APROBADOS. Faltan -> se resuelven aqui antes de montar; sobran -> se ignoran. */
   var GG={datos:null};
