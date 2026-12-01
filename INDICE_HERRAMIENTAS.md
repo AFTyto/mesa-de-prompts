@@ -1,0 +1,132 @@
+# herramientas/ — mesa de prompts y herramientas de producción (Creative)
+
+Aquí vive **todo código propio reutilizable** (Python) que se crea trabajando en un vídeo: medir miradas, mapas de planos,
+hojas de contacto, comparativas… Se guarda aquí **en cuanto funciona**, no en la carpeta del vídeo (`trabajo/` queda fuera de git
+y se pierde).
+
+## Regla (18 nov 2026)
+
+1. Toda herramienta Python nueva, de cualquier sesión, va en `herramientas/<área>/`, no en `trabajo/videos/Vxx/`.
+2. Se escribe **sin rutas fijas**: lee y escribe en el proyecto desde el que se lanza (`cd trabajo/videos/Vxx` y se ejecuta con
+   `python ../../../herramientas/<área>/<script>.py ...`). Ayudas comunes en `_comun/pbb.py` (`PROY`, `salida(area)`, `tc`, `sec`).
+3. Cada herramienta lleva arriba su docstring con **uso, entradas y salida** y se añade al índice de abajo.
+4. Los scripts de un solo lote (un `make_flow_...` por tanda, etc.) no se promueven: van a `_archivo/<proyecto>/` como referencia.
+5. Una herramienta descartada (licencia, no funciona) se queda en `_archivo/` con el motivo en el nombre.
+
+**Esta carpeta es un repo de git propio (la mesa de prompts y sus herramientas), no parte del repo `creative`** (que la ignora). Se instala y se actualiza con `python herramientas/mesa.py instalar|actualizar|doctor` (ver `INSTALAR.md`). 
+
+## Cómo se lanzan
+
+```bash
+cd "I:/Project Brand Builders/creative/trabajo/videos/V561"
+python ../../../herramientas/escalado/escalador_portable/escalar.py <video.mp4>
+```
+
+Los resultados salen en `<proyecto>/_salidas/<área>/`. Variables opcionales: `PBB_PROYECTO` (carpeta de trabajo si no es el directorio
+actual) y `COMFY_API` (por defecto `http://127.0.0.1:8188`).
+
+## Herramientas activas
+
+### `mirada/` — ARCHIVADA (28 nov 2026)
+Correccion y medicion de la mirada con Z-Image + MediaPipe en ComfyUI: descartada, la mirada se resuelve desde el prompt de Omni (reglas «nunca mirar a cámara» y «mirada natural de secundarios»). Los scripts están en `_archivo/mirada_y_cara__DESCARTADO/`.
+
+### `referencia/` — trabajar sobre un vídeo de referencia
+- `hojas_cortes.py <video> <cortes.json>` — parejas de fotogramas antes/después de cada candidato a corte.
+- `mapa_visual.py <video> <planos.json>` — un fotograma por plano, con número, timecode y duración, en páginas de 8x5.
+- `hojas_fichas.py <video> <planos.json>` — 4 planos por hoja, 6 fotogramas por plano, para fichar.
+
+### `mapa-planos/` — mapa de planos de un clon IA Drama
+- `construir_mapa.py` — desde `REFERENCIA/fichas/FICHAS_*.json` saca tomas, duración (habla estimada, mínimo 3 s de Omni), mirada, sustituciones, reparto, escenarios y coste (Omni 0,07 USD/s a 720p). Estima la habla con la fórmula de la skill (la de la skill falla fuera de V458).
+
+### `color/` — igualar el color entre planos y con el original (PASO FIJO de todos los videos)
+Regla de Anton (18 nov 2026): **al terminar todas las imágenes de escenas de un vídeo se iguala el color entre planos, y cada plano
+recibe arreglos de color similares a su fotograma del original.** Se hace en todos los vídeos y la herramienta se mejora con cada uno.
+- `igualar_color.py` (versión 2) — función de color por escena (modo `transporte` 3D por defecto, o `curvas`), piel protegida, residuo por plano
+  hacia SU fotograma de referencia (1.0, siempre: es lo que quita los saltos entre planos) y rodilla anti-quemado. Con `--lut` exporta una LUT
+  `.cube` por plano y por escena para aplicar a los clips de vídeo: `ffmpeg -i clip.mp4 -vf lut3d=file=clip0001.cube out.mp4` (ya comprobado: reproduce
+  la imagen corregida con 0,5/255 de diferencia) o en Premiere (Lumetri > Look / LUT; el MCP de Premiere tiene `apply_lut`).
+- `color_nucleo.py` — las funciones (ajuste de escena, residuo, LUT 3D, aplicar LUT, exportar .cube).
+- `medir_color.py` — mide paleta, color medio y error de salto entre planos consecutivos contra la referencia. Úsalo siempre para comparar recetas.
+- `escenas_desde_mapa.py` — agrupa los planos de `MAPA_PLANOS.json` por escenario y escribe `escenas.json`.
+- Convención de nombres: las imágenes generadas se llaman igual que los fotogramas de `REFERENCIA/frames/` (`clip0001.png` ... `clip134a.png`).
+- Uso en un clon IA Drama (desde la carpeta del proyecto):
+  `python ../../../herramientas/color/escenas_desde_mapa.py MAPA_PLANOS_V561.json > escenas.json`
+  `python ../../../herramientas/color/igualar_color.py --generadas STILLS --referencias REFERENCIA/frames --escenas escenas.json --lut --hoja`
+  `python ../../../herramientas/color/medir_color.py --referencias REFERENCIA/frames --escenas escenas.json --conjunto sin=STILLS --conjunto corregida=_salidas/color`
+- Medido en 4 escenas de V462 (47 planos; menos = mejor): sin corregir paleta 6,34 / color medio 5,60 / error de salto 3,86 (peor 15,2);
+  versión 1 (curvas, residuo 0,65 solo si pasa un umbral) 5,51 / 3,74 / 2,62 (peor 9,67); versión 2 (transporte, residuo 1,0 siempre) 5,26 / 3,01 / 1,81 (peor 7,31).
+  El error de salto bajó a menos de la mitad y el tono de piel casi no cambia. La paleta tiene un suelo (~5): actores, vestuario y fondos
+  distintos al original no se pueden "corregir" con una transformación de color global.
+- Descartado: usar la nitidez como pista de profundidad (zona nítida vs desenfocada, `--foco` de la versión 1): mejora de 0,08 en paleta,
+  no se puede hornear en una LUT y es más lento. Si se quiere probar profundidad real hace falta un modelo (p. ej. Depth Anything) que ahora no está en ComfyUI.
+- Pendiente de generalizar (están en `_archivo/V462/color/`): ajustes de objetos concretos (azul del vestido, perlas, luces rosadas),
+  quitar posterizado y ruido (`retoque_p001.py`), color del paquete de Selvia (`match_base.py`, `match_closed.py`) y el balance de
+  blancos de planos nuevos (`color_wb_salon.py`).
+- Para vídeo: el color de un clip de Omni se puede alejar del de su imagen de partida; cuando haya clips, medir con `medir_color.py` sobre
+  fotogramas de los clips y generar la LUT desde el propio clip (todavía no hay herramienta para extraer fotogramas medios de un clip).
+
+## Integrar una cara de swap (ARCHIVADO, 28 nov 2026)
+`mascara_cara.py` e `integrar_cara.py` ya no se usan: el swap con Nano Banana 2.1 sale bien sin integrar la cara a mano. Están en `_archivo/mirada_y_cara__DESCARTADO/`.
+
+## Artefacto de revision de planos (revision/)
+- `revision/construir_artefacto.py V561 IMAGENES/tanda01_nb21,IMAGENES/tanda02_nb21 [--rev=1]` — monta `trabajo/videos/<V>/artefacto/` (index.html con el manifiesto de los 138 planos
+  desde `MAPA_PLANOS`, `ref/` y `ours/` en JPG 720 px) a partir de la plantilla de la skill drama-ad-machine. Se publica con Artifact (db) y las tandas nuevas se anaden
+  republicando solo index.html y los ficheros nuevos.
+
+- `revision/construir_artefacto_clips.py V561 P001-P012 [--coleccion=clips] [--sin=P082]` — artefacto de CLIPS: referencia recortada y toma de Omni lado a lado y sincronizadas, con check/cruz (plantilla `template_clips.html`).
+  Recodifica a 360 px (unos 0,15 MB por clip). Publicar con Artifact (db); salida en `trabajo/videos/<V>/artefacto_clips/`.
+
+## Tomas de Omni (omni/)
+- `omni/preparar_tomas.py V561 [primero] [ultimo]` — escribe el prompt de la toma de cada plano (estructura de la empresa + estrategia validada de Lino del 14 nov) a partir de `MAPA_FINAL_<V>.json`;
+  un modelo de Gemini que VE la imagen redacta personajes, anclas y guion de eventos; saca `TOMAS/prompts/`, `jobs_<plano>.json` y `<plano>.expect.txt`. No lanza nada a Omni.
+
+## Voz (voz/)
+- `voz/cambiar_voz.py <toma.mp4> <carpeta> alias=voice_id ...` — cambia la voz de una toma de Omni con el Voice Changer de ElevenLabs (speech to speech); conserva el tiempo y el labial, copia el video sin recodificar. ~1000 creditos por minuto de audio y voz.
+
+- `omni/lanzar_tomas.py V561 [res] [--saltar ...]` — lanza las tomas de Omni una detras de otra (sin repetir) hasta agotar la cuota; registro en `TOMAS/log_lanzamiento.txt`.
+- `omni/rehacer_tomas_v561.py P005 P009 ...` — rehace UNA vez cada toma con el prompt corregido a mano (acting del original) y guarda la anterior como `_v<n>`.
+
+## V648 (26 nov): sin mesa, jobs a mano
+- `video/seedance_lote.py <lote.json> [--solo T10]` — Seedance 2.5 Pro por Magnific SIN node (Python): sube las refs, lanza el lote en paralelo, espera y baja el mp4; salta lo que ya existe. Sin musica ni efectos. ~0,55 $/s a 720p (estimado). Pensado para PCs sin node ni winget.
+- `audio/aislar_voz.py <clip.mp4>` — aisla la voz de un clip con ElevenLabs Voice Isolator y la pega SIN tocar el video (`<clip>_limpio.mp4`). Gasta creditos por minuto de audio.
+- `_archivo/V648/` — scripts de un solo lote del V648 (jobs de Omni, limpieza, swaps, paquetes, mapa de planos, tiras de revision). `mapa_broll.py` hace el mapa completo de cortes; `tira_tomas.py` una fila de fotogramas por clip.
+- Receta de paquetes en mano (escala real ~15x25 cm con refs de escala; quitar envases y describir donde va cada pack; mujeres mexicanas: cara generada + swap en un solo paso desde el original): memoria `regla-producto-quitar-y-describir-colocacion`.
+
+## Archivo (`_archivo/`)
+- `klein_mirada__DESCARTADO_licencia_no_comercial.py` — Flux 2 Klein 9B: licencia no comercial, descartado el 18 nov.
+- `V462/` — copia de los 136 scripts de V462 (12-17 nov), ordenados por tema, con `INDICE.txt`. Llevan rutas de V462: referencia, no
+  herramientas listas. `klein_texto.py` (en `empaque-pouch/`) usa también Klein, por lo que tiene el mismo problema de licencia.
+
+## Voz en off, QC, comparativa y escalado (V561, 19 nov)
+- `omni/rehacer_lote.py V561 <correcciones.json> [--res=360p] [--res-plano P=1080p] [--solo-res P1,P2]` — rehace UNA vez cada toma indicada (events, emotion, gaze, dur, hablante, camera, ref|refs); la anterior pasa a `_v<n>`. Con `refs` pasa varios fotogramas (primer fotograma + pose final + foto del paquete).
+- `omni/generar_vo_omni.py V561 lineas.json <primer_fotograma.png>` — voz en off de la narradora como tomas de Omni (ella dice cada frase a camara con acting; en edicion se usa solo el audio).
+- `voz/clonar_voz_y_vo.py` — clona una voz con ElevenLabs y genera VO con v3. Probado con Mari de Omni y descartado (la voz no se parece).
+- `qc/qc_stt_tomas.py V561` — QC de voz de todas las tomas con ElevenLabs STT contra la frase esperada; informe en `QC/`.
+- `comparativa/comparar_planos.py V561` — side by side plano a plano (referencia izquierda | nuestra toma derecha), sin pod; salida en `COMPARATIVA/`.
+- `artefactos/mesa_de_prompts/aprobados_imagenes.py [--todo|<id>]`: las imagenes APROBADAS en la mesa (selfies, hojas de personaje, escenarios, paquete) pasan solas a `CAST/` o `ENV/` con el nombre de V565 (`<n>_front.png`, `<n>_sheet.png` + copia por version `_retrato_vN`/`_sheet_vN`; el anterior vigente va a `_retirados/`, nada se borra). Lo llama el servidor de la mesa al guardar una tarjeta (30 nov 2026). Campo `archivo` de la tarjeta = nombre de fichero si no es el id.
+- `escalado/escalador_portable/escalar.py <video.mp4>` — **escalador portable sin ComfyUI** (28 nov 2026): el mismo metodo (receta de "upscale basic": 65 % Nomos ONNX + 35 % lanczos + grano) con onnxruntime-directml, vale en AMD/NVIDIA/Intel/CPU; prepara su propio .venv; `--probar` y `--info` comprueban la PC; pagina de prueba con `ABRIR_ESCALADOR.bat`. Es el ESTANDAR del boton Aprobado (`aprobados.py`; `MESA_ESCALADOR=comfy` vuelve a Comfy). `comparar.py` compara varias versiones lado a lado. Instrucciones para otro Claude: `escalado/escalador_portable/LEEME.md`. Paquete: `trabajo/paquetes_portables/escalador_portable.zip`.
+- `escalado/escalar_comfy.py <video> <salida> <modelo> <ancho>` — flujo "upscale basic" de ComfyUI (2xNomosUni + lanczos), el que se uso en V462. `escalado/escalar_finales.py V561` (y `escalar_mesa.py`, desde el 28 nov 2026 con el escalador portable, ya sin ComfyUI) — deja todas las tomas aprobadas en `FINAL_FINAL_1080/` (360p escaladas, 1080 copiadas). `escalado/escalar_seedvr2.py` y `escalado/escalar_minimax_h3.py` — probados y descartados por lentos (~12 min por clip de 3 s).
+
+- `escalado/pagina_comparar_escalado.py V561`: pagina local Omni 360p vs Nomos 1080p, plano a plano, con pantalla completa.
+- `escalado/comparativa_escalado_video.py V561`: side by side EXPORTADO en mp4 (Omni 360p | Nomos 1080p), un clip por plano y uno unido.
+- `comparativa/comparar_planos.py V561 --solo360 --panel=720 --out=COMPARATIVA_360`: referencia vs nuestras tomas de 360p solo, paneles a 720.
+- `escalado/escalar_wan_lowram.py`: DESCARTADO el 19 nov (cara dibujada, errores al final); se deja como referencia.
+- `audio/instalar_demucs.ps1`: crea `trabajo/_tools/venv_demucs` (demucs, librosa, soundfile, torch CPU), aparte del Python del sistema y del de ComfyUI.
+- `audio/separar_musica.py <video> <salida>` (con el python del venv): voces fuera con demucs htdemucs y efectos fuera con HPSS; deja `musica.wav`, `vocals.wav`, `no_vocals.wav` y `efectos.wav`.
+- `audio/alinear_musica.py <wav> <salida> --quitar=70-72`: quita los tramos que la secuencia cortó del original (fundido de 20 ms) para alinear la música con el timeline.
+- `video/recodificar_edicion.py <carpeta> [--mbps 20] [--gop 12]`: recodifica los mp4 de una carpeta (p. ej. `APROBADOS_1080`) para editar en Premiere: un fotograma clave cada 12 y tope de bitrate (los escalados salían con 1 solo fotograma clave y 60-115 Mb/s, y Premiere iba a tirones). Valida los fotogramas, deja el original en `<carpeta>_ORIG` y el nuevo con el mismo nombre. Cierra Premiere antes. Pendiente integrarla en la mesa.
+- `video/subs_karaoke_mov.py --guion <guion.txt> --stt <elevenlabs.json> --salida <x.mov> [--dur s] [--prueba 20-40]`: subtítulos karaoke (palabra que suena en amarillo, Montserrat ExtraBold, contorno negro, 1-4 palabras) en un .mov ProRes 4444 con transparencia, texto del guion y tiempos de la transcripción de la mezcla final; solo subtitula lo que suena y avisa de lo que no. Estilo copiado del original de V565.
+- `artefactos/mesa_de_prompts/transcribir_tomas.py [--todo|--item V_T05|--informe|--recomparar]`: transcribe cada clip de la mesa con tiempos por palabra (ElevenLabs Scribe) y lo compara con el dialogo que debia decir (completo / faltan frases / sobran = alucinaciones, se ignoran); el servidor lo hace solo en segundo plano. `--informe` = guion completo contra los clips aprobados (chip «Guion» de la cabecera).
+- `artefactos/mesa_de_prompts/aprender_criterios.py`: cruza las transcripciones con lo que se aprueba o corrige y saca el informe `criterios_aprendidos.md` (rasgos del audio + motivos de las correcciones). Hallazgo: el audio no predice la aprobacion; los motivos son de acting y visuales.
+- `audio/../premiere/extraer_vo_audio.py V561`: audio de cada toma de VO de Omni a wav (`VOICE/VO_OMNI_AUDIO/`), para importarlo en Premiere.
+- `comfy/ver_nodos.py <salida.txt> <Nodo...>`: vuelca la definición de nodos de ComfyUI local por API.
+- `sistema/diagnostico_pc.ps1 [segundos]`: GPU, CPU, discos, energía, errores de Windows (WHEA, nvlddmkm) y muestreo de temperatura/reloj mientras se reproduce en Premiere; salida en `trabajo/_tools/diagnostico_pc.txt`.
+- `sistema/sonda_video.ps1 <vídeos...>`: códec, perfil, píxel, resolución y bitrate de cada vídeo (para ver si Premiere los decodifica por GPU o CPU).
+- `sistema/tamanos_carpeta.ps1 <carpeta> <salida.txt>`: tamaño en MB de cada fichero y total.
+- `comparativa/comparar_final_vs_referencia.py <config.json>`: side by side por clip del vídeo final (derecha) contra el original (izquierda), alineado con DTW; versión local (Windows) del skill `comparativa-side-by-side`. `comparativa/hoja_comparativa.py <carpeta> <V>`: hoja de contactos y resumen de clips con ritmo distinto. `comparativa/hoja_puntos.py <carpeta> <V> <t1,t2,...> [--lado=ref] [--salida=x.png]`: hoja de contactos en instantes concretos del final (o del original con `--lado=ref`), para comprobar rótulos y gráficos. `sistema/info_ficheros.ps1 <lista.txt> <salida.txt>`: fecha, tamaño y duración de ficheros (rutas con espacios).
+- `premiere/generar_srt_subs.py <lineas.json> <salida.srt>`: SRT de subtítulos cortos en mayúsculas (2-3 palabras por cue) a partir de líneas con tiempos.
+- `premiere/escalonar_clips_por_pistas.jsx` (guion ExtendScript, 30 nov 2026): deja cada clip de la secuencia ACTIVA en su propia
+  pista — desvincula los pares vídeo+audio, crea las pistas V/A nuevas que falten al final y mueve cada clip a una pista distinta
+  SIN tocar su segundo de inicio; las pistas originales quedan vacías. Se ejecuta en Premiere: Archivo > Guiones > Ejecutar archivo de
+  guion... Sirve para preparar la secuencia antes de «Coincidencia automática de pistas» (Auto Match Tracks). Guardar antes de lanzarlo.
+- `premiere/subs_por_sentido.py <config.json>`: SRT cortado POR SENTIDO (reglas de `conocimiento/formacion/SEGMENTACION-SUBTITULOS.md`) desde una única transcripción de Premiere (VO y diálogo juntos). Config: `transcripcion`, `salida`, `informe` y `esperado` opcional (grupos de cues corregidos a mano que se fijan tal cual con los tiempos del audio). Corrige nombres propios y cifras y deja un informe con avisos. `premiere/volcar_transcripcion.py <json> <txt>`: la transcripción de Premiere en un segmento por línea; `premiere/resumir_json.py <json> <txt>`: estructura de un JSON grande.

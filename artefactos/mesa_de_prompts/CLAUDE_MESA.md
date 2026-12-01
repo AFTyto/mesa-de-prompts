@@ -25,7 +25,7 @@ Antes de escribir cualquier prompt de vídeo lee `REGLAS_PROMPT_OMNI.md` y el í
 
 Lo propio de cada editor o proyecto va en `trabajo/videos/<Vxx>/_mesa_local/criterio_proyecto.md` (créalo si hace falta): ajustes de estilo, reglas del cliente, lo que el
 director corrija. **Léelo siempre junto al criterio base.** Si una corrección del director es general (sirve para todos los proyectos), dile que la mande a quien mantiene la mesa
-(Anton) para que entre en `REGLAS_PROMPT_OMNI.md` y viaje a todos los editores; no edites los ficheros base de este repo.
+(el responsable de la mesa) para que entre en `REGLAS_PROMPT_OMNI.md` y viaje a todos los editores; no edites los ficheros base de este repo.
 
 ## Flujo (orden fijo, el que el director ve en la mesa)
 
