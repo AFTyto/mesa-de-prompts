@@ -1,0 +1,20 @@
+{
+  "_leeme": "Bloques de texto reutilizables para armar el prompt de una toma de video (los usa armar_prompt.py). Cada bloque sale de prompts ya usados; 'estado' dice si esta evaluado. Anadir bloques nuevos aqui, bien categorizados; no editar los que ya estan sin avisar al director.",
+  "orden": ["intro", "referencias", "personajes", "lugar", "objetos", "eventos", "miradas", "camara", "emocion", "voces", "sonido", "consistencia"],
+  "bloques": {
+    "intro": {"texto": "Una sola toma continua de {duracion} segundos, sin cortes. {resumen}", "origen": "V569 T01-T04", "estado": "sin_evaluar"},
+    "ref_inicial": {"texto": "La primera imagen es el fotograma inicial exacto de la toma: el lugar, la luz y la posición de lo que se ve; la toma arranca idéntica a esa imagen.", "origen": "V569 T02-T04", "estado": "sin_evaluar"},
+    "ref_rostro": {"texto": "La imagen {n} es el rostro de {nombre}: úsala solo para sus rasgos, piel y pelo, no para su fondo ni su ropa.", "origen": "V569 T02-T04", "estado": "sin_evaluar"},
+    "ref_hoja": {"texto": "La imagen {n} es la hoja de personaje de {nombre}, con varias vistas de UNA sola persona: úsala solo para su ropa y proporciones, sin reproducir sus paneles ni su fondo gris.", "origen": "V569 T02-T04", "estado": "sin_evaluar"},
+    "ref_unicos": {"texto": "Hay exactamente {lista} en este vídeo, y cada uno aparece una sola vez en cada fotograma.", "origen": "V569 T01-T04", "estado": "sin_evaluar"},
+    "conserva_uno": {"texto": "Conserva su aspecto, su ropa y su posición durante toda la toma.", "origen": "V569 T03-T04", "estado": "sin_evaluar"},
+    "conserva_varios": {"texto": "Conservan su aspecto, su ropa y su posición durante toda la toma.", "origen": "V569 T01-T02", "estado": "sin_evaluar"},
+    "voces_dialogo_intro": {"texto": "Solo hablan {cuantos} personajes y cada uno dice su frase una sola vez.", "origen": "V569 T02", "estado": "sin_evaluar"},
+    "voz_personaje": {"texto": "La voz de {nombre} es {voz}{tono}, con acento {acento}. Dice: \"{frase}\" {matiz}", "origen": "V569 T02", "estado": "sin_evaluar"},
+    "voces_cierre_dialogo": {"texto": "La misma voz de cada uno de principio a fin; el que no habla tiene la boca cerrada.", "origen": "V569 T02", "estado": "sin_evaluar"},
+    "voces_nadie": {"texto": "Nadie habla. {detalle}", "origen": "V569 T03-T04", "estado": "sin_evaluar"},
+    "sin_musica_ni_texto": {"texto": "Sin música, sin narración, sin subtítulos y sin texto en pantalla.", "origen": "V569 T01-T04", "estado": "sin_evaluar"},
+    "imagen_limpia": {"texto": "Imagen limpia, sin letras ni rótulos.", "origen": "V569 T02-T04", "estado": "sin_evaluar"}
+  },
+  "numeros": {"1": "un", "2": "dos", "3": "tres", "4": "cuatro"}
+}

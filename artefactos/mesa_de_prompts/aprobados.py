@@ -4,7 +4,8 @@ Cuando un clip queda APROBADO en la mesa (o Anton sube uno hecho en Flow, que en
 <proyecto>/APROBADOS_1080/<Vxx>_T##.mov  (p. ej. V565_T01.mov; la union T44+T45 queda como V565_T44.mov), para seguir la secuencia del montaje.
   - clip de API a 360p: se escala a 1080 y se copia el 1080;
     se escala con el ESCALADOR PORTABLE (escalador_portable/escalar.py: receta de upscale basic 65 % Nomos + 35 % lanczos + grano, ONNX, vale en AMD/NVIDIA/CPU, sin ComfyUI).
-  - clip que ya es >= 1080 (Flow, paquetes): no se reescala.
+  - clip de Flow a 720p (o de cualquier resolucion < 1080 de ancho): se escala a 1080 igual que los de API (comprobado de punta a punta el 1 dic 2026);
+  - clip que ya es >= 1080 (Flow 1080p, paquetes): no se reescala.
   - FORMATO DE ENTREGA (decidido por Anton el 30 nov 2026, automatico): ProRes .mov, todo fotograma clave (decodifica rapido en Premiere), audio PCM 48 kHz, 10 bits 4:2:2,
     con el perfil elegido por la duracion para que el peso no se dispare (~22 MB/s HQ, ~15 MB/s 422, ~10 MB/s LT a 1080x1920 y 24 fps; un clip pesa como maximo ~180 MB):
       hasta 8 s -> ProRes 422 HQ · hasta 12 s -> ProRes 422 · mas de 12 s -> ProRes 422 LT.

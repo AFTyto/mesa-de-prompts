@@ -188,7 +188,7 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
       if(it.estado==='corregir')return {txt:'Prompt: pide cambios',cls:'corregir',hint:'Prompt con cambios pedidos: Claude lo reescribe y vuelve a aprobarse.'};
       var irs=it.resultados||[];
       if(irs.some(function(r){return r.estado==='aprobado'}))return {txt:'Imagen aprobada',cls:'aprobado',hint:'Imagen aprobada: ya sirve como referencia.'};
-      if(it.gen_estado==='generando')return {txt:'Prompt aprobado · generando imagen',cls:'pendiente',hint:'Claude está generando la imagen.'};
+    if(it.gen_estado==='generando')return {txt:'Prompt aprobado · generando imagen',cls:'pendiente',hint:'Claude está generando la imagen.'};
       if(!irs.length)return {txt:'Prompt aprobado · falta imagen',cls:'pendiente',hint:it.gen_estado==='error'?'No se pudo generar la imagen (ver aviso abajo).':'Prompt aprobado: falta generar la imagen (dile «lanza»).'};
       if(irs[irs.length-1].estado==='corregir')return {txt:'Imagen: pide cambios',cls:'corregir',hint:'Imagen con cambios pedidos: Claude retoca y genera una versión nueva.'};
       return {txt:'Imagen por revisar',cls:'pendiente',hint:'Hay imagen nueva: falta que la revises y la apruebes.'}}
@@ -472,7 +472,7 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
     box.addEventListener('drop',function(e){e.preventDefault();box.classList.remove('on');subir(e.dataTransfer.files[0])});
     return h('section',{class:'panel'},[h('h3',{text:'Generé esta toma en Flow'}),
       h('div',{class:'ctl'},[h('label',{class:'f',text:'Resolución:'}),res,cr]),nt,box,
-      h('div',{class:'hint',text:'El clip se guarda tal cual (sin recomprimir) en TOMAS/FLOW/'+T+'/ y aparece abajo, al lado del original, con el prompt que tenía la tarjeta.'})])}
+      h('div',{class:'hint',text:'El clip se guarda tal cual (sin recomprimir) en TOMAS/FLOW/'+T+'/ y aparece abajo, al lado del original, con el prompt que tenía la tarjeta. Entra ya aprobado: si es de 720p (o menos) se escala solo a 1080 (Nomos, unos minutos) y si ya es 1080 se copia; en los dos casos queda como ProRes en APROBADOS_1080/<Vxx>_'+T+'.mov.'})])}
 
   function renderVideo(it,d){
     var T=it.titulo||it.id,reset=function(p){if(it.estado==='aprobado')p.estado='pendiente';return p},cst=costeEst(it);
@@ -482,6 +482,10 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
         h('span',{class:'chip',text:cst!=null?'≈ $'+cst.toFixed(2):'coste en créditos de Flow'}),
         it.modo_frames==='inicial_final'?h('span',{class:'chip dep',text:'Frame inicial + final'}):null])]));
     if(it.ficha_ia)d.appendChild(h('div',{class:'ficha'},[h('b',{class:'t',text:'Lo que concluyen los dos visores IA (Claude + modelo de Google) - compara con lo que ves tú'}),h('div',{class:'sec',text:it.ficha_ia})]));
+    if((it.resultados||[]).length>=2){var nn=it.intentos_notas||{};var det=h('details',{class:'ficha'},[h('summary',{text:'Intentos de esta toma ('+it.resultados.length+') - qué se probó y qué falló'})]);
+      it.resultados.forEach(function(r){var d0=nn[String(r.v)]||{};var tx='#'+r.v+' ['+(ESTADOS[r.estado]||r.estado)+'] '+(r.nota||'');
+        if(d0.fallo||d0.cambio||d0.leccion)tx+='\n   → fallo: '+(d0.fallo||'?')+' | cambié: '+(d0.cambio||'?')+' | lección: '+(d0.leccion||'?');
+        det.appendChild(h('div',{class:'sec',text:tx}))});d.appendChild(det)}
     if(it.gen_estado==='generando')d.appendChild(h('div',{class:'manbox'},[h('b',{text:'Generando con la API... '}),'Claude la está generando a 360p; aparecerá abajo, al lado del original, en uno o dos minutos.']));
     if(it.gen_estado==='error')d.appendChild(h('div',{class:'ffbox'},[h('b',{text:'No se pudo generar: '}),it.gen_error||'error desconocido',' Avísame y la rehago.']));
     var vo=h('video',{src:it.clip_original,controls:'',playsinline:'',preload:'metadata',loop:''});vo.muted=true;
