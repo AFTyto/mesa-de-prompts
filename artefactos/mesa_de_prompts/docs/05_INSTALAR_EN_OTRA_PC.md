@@ -21,7 +21,7 @@ Al actualizar, `mesa.py` descarga los modelos nuevos o cambiados y **borra los q
 
 ## Actualizar
 
-`python herramientas/mesa.py actualizar` (la mesa avisa con un chip «Mesa nueva» en la cabecera): `git pull`, paquetes, modelos y reglas. No toca los datos de los proyectos (`trabajo/videos/<Vxx>/_mesa_local/`).
+`python herramientas/mesa.py actualizar` (la mesa avisa con un chip «Nueva actualización vX.Y.Z» en la cabecera): `git pull`, paquetes, modelos y reglas. No toca los datos de los proyectos (`trabajo/videos/<Vxx>/_mesa_local/`).
 Si hay cambios locales sin guardar en `herramientas/`, se detiene y los muestra.
 
 ## Comprobar

@@ -12,5 +12,5 @@ Si un editor te ha pegado el enlace de este repo y te pide instalar la mesa, haz
 5. Crea su primer proyecto: `python herramientas/mesa.py nuevo V<n>` (el número lo dice el editor) y ábrelo con `python herramientas/mesa.py abrir V<n>`.
 6. Lee `herramientas/artefactos/mesa_de_prompts/CLAUDE_MESA.md` y `docs/00_LEEME_PRIMERO.md`, y explícale en tres líneas cómo se trabaja.
 
-**Actualizar más adelante:** `python herramientas/mesa.py actualizar` (la mesa avisa con un chip «Mesa nueva» en la cabecera). Trae el código, las reglas y los modelos nuevos
+**Actualizar más adelante:** `python herramientas/mesa.py actualizar` (la mesa avisa con un chip «Nueva actualización vX.Y.Z» en la cabecera). Trae el código, las reglas y los modelos nuevos
 (descarga los que falten y borra los que ya no se usen) sin tocar los datos de los proyectos. Si la mesa estaba abierta, reiníciala.

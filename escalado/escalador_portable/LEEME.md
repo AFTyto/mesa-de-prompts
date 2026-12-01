@@ -41,7 +41,7 @@ python escalar.py --probar     # crea un vídeo de 3 s en 360p, lo escala y dice
 ```
 
 Referencia (RTX 3090, DirectML): 360p -> 1080p con la receta completa a ~3,7 fps (un clip de 8 s tarda ~1 min; el modelo corre en GPU, la mezcla y el redimensionado en CPU); solo Nomos, ~7 fps. 720p es más lento. En CPU será bastante más lento pero funciona.
-**Cuando lo pruebes en la PC con AMD, apunta**: la línea `motor ...` (debe decir `DmlExecutionProvider`), los fps, y si aparece algún `ERROR`.
+**Probado en dos PC con AMD (una con 16 GB de RAM): funciona. Si lo pruebas en otra, apunta**: la línea `motor ...` (debe decir `DmlExecutionProvider`), los fps, y si aparece algún `ERROR`.
 
 ## Con una página web (subir un vídeo y verlo en 1080)
 

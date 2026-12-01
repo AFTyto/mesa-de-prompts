@@ -457,6 +457,9 @@ def version_info():
         n = subprocess.run(["git", "-C", str(raiz), "rev-list", "--count", "HEAD..@{u}"], capture_output=True, text=True, timeout=10).stdout.strip()
         d["nueva"] = n.isdigit() and int(n) > 0
         d["pendientes"] = int(n) if n.isdigit() else 0
+        if d["nueva"]:
+            v = subprocess.run(["git", "-C", str(raiz), "show", "@{u}:VERSION"], capture_output=True, text=True, timeout=10).stdout.strip()
+            d["remota"] = v or "?"
     except Exception:
         pass
     _VER["t"], _VER["d"] = _t.time(), d
