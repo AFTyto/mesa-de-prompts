@@ -27,7 +27,7 @@ if not items.exists():
     raise SystemExit(f"{proy} no tiene _mesa_local/items (¿estas en la carpeta del proyecto?)")
 visto = {} if a.todo or not visto_p.exists() else json.loads(visto_p.read_text(encoding="utf-8"))
 
-CAMPOS = ["estado", "nota_estado", "prompt_es", "prompt_final", "consideraciones", "aditivos", "correcciones", "respuestas", "pedir_prompt"]
+CAMPOS = ["estado", "nota_estado", "prompt_es", "prompt_final", "consideraciones", "aditivos", "correcciones", "respuestas", "pedir_prompt", "motor_manual", "prompt_seedance", "prompt_minimax_h3"]
 
 
 def foto(d):
@@ -78,7 +78,11 @@ for p in sorted(items.glob("*.json"), key=lambda x: x.name):
         lin.append("   PROMPT FINAL editado por el director:" + (f"\n      + {mas}" if mas else "") + (f"\n      - {menos}" if menos else ""))
     if cur["pedir_prompt"] and cur["pedir_prompt"] != prev.get("pedir_prompt"):
         lin.append("   >>> PIDE QUE GENERES EL PROMPT (escribelo en prompt_final y pon pedir_prompt a 0)")
-    for k in ("respuestas", "consideraciones", "aditivos", "correcciones"):
+    for campo, nom in (("prompt_seedance", "SEEDANCE"), ("prompt_minimax_h3", "MINIMAX H3")):
+        if cur[campo] != prev.get(campo):
+            mas, menos = palabras(prev.get(campo), cur[campo])
+            lin.append(f"   PROMPT {nom} editado por el director:" + (f"\n      + {mas}" if mas else "") + (f"\n      - {menos}" if menos else ""))
+    for k in ("motor_manual", "respuestas", "consideraciones", "aditivos", "correcciones"):
         if cur[k] != prev.get(k):
             lin.append(f"   {k}: {prev.get(k)!r} -> {cur[k]!r}")
     pr = {(r["path"], r["v"]): r for r in prev.get("resultados", [])}

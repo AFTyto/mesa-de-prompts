@@ -78,7 +78,10 @@ def sincronizar(proy, item_id):
                 hechos.append(f"v{r.get('v')}: falta {r['path']}")
                 continue
             ext = o.suffix.lower() or ".png"
-            _poner(o, dest / f"{nombre}{ver}{r.get('v')}{ext}")
+            # En TOMAS/APROBADAS solo vive el T##.png vigente: las versiones van a TOMAS/_versiones (no se mezclan con lo aprobado)
+            arch = proy / "TOMAS" / "_versiones" if carpeta == "TOMAS/APROBADAS" else dest
+            arch.mkdir(parents=True, exist_ok=True)
+            _poner(o, arch / f"{nombre}{ver}{r.get('v')}{ext}")
         vigente = max(aprobados, key=lambda r: r.get("v", 0))
         o = _origen(proy, vigente["path"])
         if o is not None:

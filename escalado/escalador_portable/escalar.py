@@ -311,7 +311,7 @@ def main():
         v = Path(a.video)
         if a.salida:
             s = Path(a.salida)
-            s = s if s.suffix.lower() == ".mp4" else s / v.name
+            s = s if s.suffix.lower() in (".mp4", ".mov", ".m4v", ".mkv", ".webm") else s / v.name   # un fichero de video (no solo .mp4: los clips de Flow/Seedance son .mov) o una carpeta
         else:
             s = v.with_name(v.stem + "_1080.mp4")
         print(escalar(v, s, a.ancho, a.motor, a.tile, a.crf, a.estado, not a.sin_mezcla, not a.sin_grano))

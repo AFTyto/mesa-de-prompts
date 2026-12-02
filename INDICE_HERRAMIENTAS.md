@@ -82,6 +82,8 @@ recibe arreglos de color similares a su fotograma del original.** Se hace en tod
 
 ## Voz (voz/)
 - `voz/cambiar_voz.py <toma.mp4> <carpeta> alias=voice_id ...` — cambia la voz de una toma de Omni con el Voice Changer de ElevenLabs (speech to speech); conserva el tiempo y el labial, copia el video sin recodificar. ~1000 creditos por minuto de audio y voz.
+- `voz/muestra_voz.py <salida.wav> <clip>:<ini>-<fin> ...` — junta trozos de voz de varias tomas (tiempos de las transcripciones por palabra de la mesa) en un wav de muestra para clonar una voz con `clonar_voz_y_vo.py`.
+- `voz/swap_voz_por_hablante.py <toma> <salida> --voz alias=voice_id ... --tramo alias:ini-fin ...` — cambia la voz de cada hablante de una toma (Voice Changer de ElevenLabs) tramo a tramo, tambien con dos personajes en la misma toma; silencia el audio original solo bajo esos tramos y copia el video sin recodificar. ~1000 creditos por minuto convertido.
 
 - `omni/lanzar_tomas.py V561 [res] [--saltar ...]` — lanza las tomas de Omni una detras de otra (sin repetir) hasta agotar la cuota; registro en `TOMAS/log_lanzamiento.txt`.
 - `omni/rehacer_tomas_v561.py P005 P009 ...` — rehace UNA vez cada toma con el prompt corregido a mano (acting del original) y guarda la anterior como `_v<n>`.

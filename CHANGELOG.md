@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.1.3 - motores a mano y retoques de la mesa
+- Motores a mano seleccionables por tarjeta (selector «A mano (Magnific web, sin API)»): **Seedance 2.5** y **Minimax H3**. Cada uno tiene su propio prompt editable (`prompt_seedance`, `prompt_minimax_h3`), duración sugerida e imágenes en orden de referencia, y el clip subido entra «por revisar» con el motor anotado.
+- Nueva biblioteca por modelo en `formulas/modelos/` (`seedance_2_5.json`, `minimax_h3.json`): estructura, sintaxis de referencias, diálogo y audio, tiempos, cámara, qué evitar y plantilla. Son guías de terceros, marcadas `sin_evaluar` hasta confirmarlas con clips reales.
+- `CLAUDE_MESA.md`: regla para escribir el prompt del modelo manual (no el de Omni). `generar_tomas.py` salta las tarjetas con motor manual; `cambios_mesa.py` avisa de ediciones en ambos prompts.
+- Esquina de la mesa: solo `v0.1.x`.
+- `aprobados.py`: recorte de 1-2 px para 1080x1922; `aprobados_imagenes.py`: las versiones de TOMAS/APROBADAS pasan a `TOMAS/_versiones`; `escalar.py` acepta salida .mp4/.mov/.mkv/.webm.
+- Herramientas de voz: `voz/muestra_voz.py` y `voz/swap_voz_por_hablante.py`.
+
 ## 0.1.2 - ahorro de tokens
 - Nuevo `armar_prompt.py`: expande un spec mínimo de toma (`_mesa_local/specs/T##.json`) con la biblioteca del proyecto (`_mesa_local/biblioteca/personajes.json`, `lugares.json`) y los bloques globales (`formulas/bloques.json`) al prompt completo; `--escribir` lo guarda en `prompt_final` sin pisar ediciones del director. Piloto: ~25-30 % del prompt es estable.
 - Nuevo `intentos.py` y bloque plegable «Intentos de esta toma» en la mesa: registro compacto de intentos (qué cambió, qué dijo el director, qué falló) y diagnóstico anotado en la tarjeta; detecta reintentos idénticos.

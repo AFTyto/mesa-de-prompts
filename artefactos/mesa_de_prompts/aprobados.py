@@ -55,7 +55,13 @@ def _a_prores(fuente, destino):
     dur = _duracion(fuente)
     perfil, nombre_perfil = _perfil_prores(dur)
     tmp = destino.with_name(destino.stem + ".tmp.mov")
-    cmd = ["ffmpeg", "-y", "-v", "error", "-i", str(fuente), "-map", "0:v:0", "-map", "0:a?", "-c:v", "prores_ks", "-profile:v", str(perfil), "-vendor", "apl0",
+    # clips que no son 9:16 exacto (p. ej. Seedance 480x854 -> 1080x1922): se recortan 1-2 px para entregar 1080x1920
+    try:
+        al = int(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=height", "-of", "csv=p=0", str(fuente)]).decode().strip())
+    except Exception:
+        al = 1920
+    recorte = ["-vf", "crop=1080:1920"] if 1920 < al <= 1930 else []
+    cmd = ["ffmpeg", "-y", "-v", "error", "-i", str(fuente), "-map", "0:v:0", "-map", "0:a?"] + recorte + ["-c:v", "prores_ks", "-profile:v", str(perfil), "-vendor", "apl0",
            "-pix_fmt", "yuv422p10le", "-fps_mode", "passthrough", "-c:a", "pcm_s16le", "-ar", "48000", str(tmp)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
     if r.returncode != 0 or not tmp.exists() or abs(_duracion(tmp) - dur) > 1 / 12:

@@ -1,0 +1,44 @@
+{
+  "modelo": "Seedance 2.5 (ByteDance)",
+  "motor_manual": "seedance",
+  "campos_tarjeta": {"prompt": "prompt_seedance", "duracion": "duracion_seedance", "refs": "refs_seedance"},
+  "como_se_usa": "A mano en la web de Magnific (no API). Claude escribe el prompt en prompt_seedance y lista las imagenes en refs_seedance [{path, nota}] en el orden de @Image1, @Image2... Anton las sube en ese orden y pega el prompt.",
+  "origen": "Guias de terceros (Kapwing 24 ago 2026; Higgsfield, que dice copiar la guia oficial de ByteDance). NO verificado contra la interfaz de Magnific: si Magnific cambia la sintaxis de referencias, corregir aqui. Estado: sin_evaluar hasta que un clip real lo confirme.",
+  "estructura": "Si hay referencias: primero el ROL de cada una, despues la escena. Escena = sujeto + accion/evento + entorno + estilo + camara + audio (lo que no hace falta se omite). Tomas largas: etapas con un evento principal y un estado final visible cada una, y al final un bloque de consistencia.",
+  "referencias": {
+    "sintaxis": "@Image1, @Image2 (Higgsfield escribe @Image 1 con espacio; Kapwing sin espacio). Tambien @Video 1 y @Audio 1.",
+    "reglas": [
+      "Cada imagen lleva un papel explicito y una exclusion: '@Image1 define la cara de Mari. No uses su fondo.'",
+      "Cada personaje u objeto va ligado a SU imagen. No escribir '@Image1 a @Image4 definen cuatro personajes'.",
+      "No fiarse de los rotulos escritos dentro de las imagenes: el mapeo se dice en el prompt.",
+      "Varias vistas del mismo sujeto: una imagen por vista, diciendo 'el mismo'.",
+      "Primer/ultimo fotograma: '@Image1 es el primer fotograma', '@Image2 es el ultimo'; deben tener la misma proporcion.",
+      "Usar el conjunto minimo de referencias: mas referencias = mas restricciones y mas riesgo de que alguna se ignore."
+    ],
+    "limites_segun_guia": "hasta 30 imagenes, 10 videos y 10 audios; rango estable recomendado 1-8 sujetos distintos"
+  },
+  "dialogo_y_audio": {
+    "sintaxis_higgsfield": "dialogo entre {llaves}; efectos de sonido entre <angulares>; musica entre (parentesis); subtitulos entre 【】",
+    "formula_dialogo": "Idioma del dialogo + variedad/acento + estilo de entrega + quien habla + {frase}. Ejemplo: 'Dialogo en espanol mexicano. Mari dice con voz baja y cansada: {frase}'",
+    "reglas": [
+      "Nombrar siempre el idioma antes de la linea, o puede hablarse en chino.",
+      "Cada frase completa y que termine antes de acabar el clip.",
+      "Si no se quiere musica: 'sin musica' (la musica se pone en montaje).",
+      "Voz/ambiente desde un @Audio solo si de verdad hay audio de referencia."
+    ]
+  },
+  "tiempo": {
+    "formatos": "rangos '0-5 segundos:', puntos exactos 'a los 5 segundos,...', relativos 'tres segundos despues...'. Rangos consecutivos y sin solaparse.",
+    "ojo": "Los tiempos son presupuestos, no cortes al fotograma. Poco contenido en un rango da libertad al modelo; demasiado produce cortes de mas o eventos perdidos.",
+    "duracion": "hasta 30 s por generacion segun Kapwing (la guia no da minimo ni valores exactos). Para la mesa: 6-15 s."
+  },
+  "camara": "Tamanos de plano (extremo general, general, medio, primer plano, detalle). Movimientos: empuje, retroceso, panoramica, travelling, seguimiento, orbita, tilt, camara en mano. Nombrar sujeto, punto de partida, punto final y resultado visible. Cortes: temporizados o ligados a una oclusion.",
+  "evitar": [
+    "Frases vagas ('mas cinematografico'): decir el cambio concreto.",
+    "Emociones abstractas solas: acompanarlas de senales visibles (mirada, respiracion, manos).",
+    "Rotulos, carteles y texto exacto: no son fiables, van en postproduccion. Anadir 'sin texto en pantalla'.",
+    "Demasiadas acciones, cortes o frases en un solo clip (sobrecarga temporal)."
+  ],
+  "plantilla": "REFERENCIAS. @Image1 define {quien} (cara y cuerpo); no uses su fondo. @Image2 define {lugar}. [@Image3 define {objeto}.]\n\nESCENA ({duracion} s, vertical 9:16). {una frase con quien, donde y que pasa}.\n\n0-{t1} s: {evento visible 1}. {t1}-{t2} s: {evento visible 2}. Termina con {estado final visible}.\n\nCAMARA. {plano}, {movimiento}. {cortes si los hay}.\n\nDIALOGO. Dialogo en {idioma y acento}. {Quien} dice con {entrega}: {frase completa}. La frase termina antes del final.\n\nAUDIO. <{efecto concreto}> ambiente de {lugar}. Sin musica. Sin texto ni rotulos en pantalla.\n\nCONSISTENCIA. Misma cara, mismo peinado y misma ropa que las referencias en todo el clip. Mirada fuera de camara, nunca al objetivo.",
+  "adaptar_desde_omni": "Del prompt de Omni se traslada tal cual el ACTING (acciones fisicas, miradas, emocion unica) y el DIALOGO; cambian las referencias (@ImageN con papel), la camara por tiempos y el audio (llaves/angulares). No se copia la seccion 'Voces' de Omni: se rehace con la formula de dialogo."
+}

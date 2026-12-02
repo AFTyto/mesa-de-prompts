@@ -1,0 +1,42 @@
+{
+  "modelo": "MiniMax H3 (Hailuo 3.0)",
+  "motor_manual": "minimax_h3",
+  "campos_tarjeta": {"prompt": "prompt_minimax_h3", "duracion": "duracion_minimax_h3", "refs": "refs_minimax_h3"},
+  "como_se_usa": "A mano en la web de Magnific (no API). Claude escribe el prompt en prompt_minimax_h3 y lista las imagenes en refs_minimax_h3 [{path, nota}] en el orden de 'Image 1', 'Image 2'... Anton las sube en ese orden y pega el prompt.",
+  "origen": "Una sola guia de tercero leida (Kapwing 31 ago 2026, no es documentacion de MiniMax; la guia de Luma devolvio 404). NO verificado contra Magnific: confirmar que version corre Magnific y como numera las referencias. Estado: sin_evaluar hasta que un clip real lo confirme. No inventar manias del modelo que no esten aqui.",
+  "estructura": "Referencias, retencion, escena, linea de tiempo, camara, audio, restricciones. Una toma sencilla de imagen a video puede quedarse en accion + un movimiento de camara + una regla de retencion; con varias referencias se usan las siete partes.",
+  "referencias": {
+    "sintaxis": "por numero: 'Image 1', 'Image 2' (tambien 'Video 1', 'Audio 1'). Hasta 12 ficheros segun la guia.",
+    "reglas": [
+      "Cada fichero tiene UN papel y se dice que ignorar: 'Image 1 para la cara de Mari, ignora su fondo.'",
+      "Si dos referencias chocan, decirlo: 'usa la luz de Image 1, ignora la de Image 2'.",
+      "No volver a describir lo que ya muestra la imagen: decir que conservar y que cambia.",
+      "Identidad: listar los rasgos a conservar (pelo, pendientes, ropa, cara), no 'mantenla igual'.",
+      "Caras pequenas pierden identidad: usar plano medio o primer plano en los momentos donde la cara tiene que leerse.",
+      "Niveles de retencion visual: totalmente conservado / parcialmente / solo un atributo / referencia debil."
+    ]
+  },
+  "dialogo_y_audio": {
+    "capas": "Cuatro capas, cada una por separado: dialogo, efectos, ambiente, musica.",
+    "reglas": [
+      "El dialogo va en la linea de tiempo, entre comillas y con la entrega (tono, ritmo): 'dice con voz baja: \"...\"'.",
+      "Los sonidos se atan a un instante: '[6.2 s] clic de la puerta'.",
+      "Decir 'sin musica' de forma explicita; evitar 'anade audio realista'.",
+      "Un audio de referencia puede dar solo el caracter de voz y el ritmo, con dialogo nuevo escrito en el prompt.",
+      "Acento y sintaxis de voz: la guia NO lo cubre. Probar y anotar el resultado en la biblioteca."
+    ]
+  },
+  "tiempo": {
+    "formatos": "bloques con corchetes: [0-3 s], [3-6 s]...",
+    "duracion": "5-15 s por generacion segun la guia, 24 fps. Proporciones: la guia no las lista (su plantilla de UGC es 9:16)."
+  },
+  "camara": "Terminos de cine: dolly in/out, travelling, panoramica, tilt, orbita, grua, camara en mano, plano fijo, cambio de foco, barrido. Separar movimiento del sujeto, de la camara y cortes: 'ella camina hacia delante; la camara retrocede a la misma velocidad'. Velocidad: muy lenta / lenta / moderada / rapida.",
+  "evitar": [
+    "Verbos vagos ('coge la botella'): describir estado inicial, movimiento y estado final.",
+    "Movimiento muy rapido: la geometria sale mal; se arregla con el diseno del plano, no con un prompt mas largo.",
+    "Cierre de restricciones recomendado: sin subtitulos, sin texto en pantalla, sin personas de mas, sin objetos duplicados, sin deformaciones, sin logos anadidos, sin musica.",
+    "Si el modelo bloquea el prompt, no reformular para esquivarlo: dirigir de otra manera."
+  ],
+  "plantilla": "REFERENCIAS. Image 1: {quien} (cara y cuerpo); ignora su fondo. Image 2: {lugar}. [Image 3: {objeto}.]\n\nRETENCION. Conserva de Image 1: {pelo, ropa, rasgos}. Image 2 solo da el lugar y la luz.\n\nESCENA ({duracion} s, vertical 9:16). {quien, donde, que pasa en una frase}.\n\nLINEA DE TIEMPO.\n[0-{t1} s] {evento visible}. {quien} dice con {entrega}: \"{frase}\".\n[{t1}-{t2} s] {evento visible}. Termina en {estado final visible}.\n\nCAMARA. {plano}, {movimiento y velocidad}. Mirada fuera de camara.\n\nAUDIO. Dialogo: lo indicado arriba. Efectos: [{t} s] {sonido}. Ambiente: {lugar}. Sin musica.\n\nRESTRICCIONES. Sin subtitulos, sin texto en pantalla, sin personas de mas, sin objetos duplicados, sin deformaciones, sin logos.",
+  "adaptar_desde_omni": "Del prompt de Omni se traslada el ACTING y el DIALOGO; cambian las referencias (Image N con papel y retencion), la linea de tiempo con corchetes, el audio en cuatro capas y la lista de restricciones."
+}

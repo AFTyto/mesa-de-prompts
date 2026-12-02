@@ -38,6 +38,12 @@ Siembra las tarjetas con `ficha_ia` y `preguntas` -> el director responde y puls
 (una corrección = versión nueva; nada se borra) -> fotogramas y vídeos originales sin recomprimir. Una tirada por toma. Al cerrar cada fase, pregunta qué sigue.
 Antes de lanzar algo que gasta, di el coste estimado; después, el real (formato fijo de resumen de costes). Si algo no sale a la segunda, pide ayuda en vez de insistir.
 
+## Motores a mano (Seedance 2.5 y Minimax H3, en la web de Magnific, sin API)
+
+Si una tarjeta tiene `motor_manual` = `seedance` o `minimax_h3` (selector «A mano» en la tarjeta), el director genera esa toma él mismo. Tú escribes **el prompt adaptado a ese modelo**, no el de Omni:
+lee `formulas/modelos/<modelo>.json` (estructura, sintaxis de referencias, diálogo/audio, tiempos, plantilla, qué evitar), escribe en `prompt_seedance` o `prompt_minimax_h3`, la duración en `duracion_*` y las imágenes en orden en `refs_*` (`[{path, nota}]`).
+Del prompt de Omni se traslada el acting y el diálogo; cambian referencias, tiempos y audio. Esas guías son de terceros y están `sin_evaluar`: cuando un clip real confirme o desmienta algo, corrige el JSON. `generar_tomas.py` salta estas tarjetas.
+
 ## Entrega y escalado (automático)
 
 Al aprobar un clip de 360p o 720p (también los de Flow, que entran ya aprobados), la mesa lo **escala a 1080** (escalador portable ONNX, sin GPU especial) y deja `APROBADOS_1080/<Vxx>_T##.mov` en ProRes. Si después se corrige una toma ya

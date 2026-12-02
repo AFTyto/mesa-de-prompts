@@ -135,7 +135,7 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
 #vercorner{position:fixed;right:10px;bottom:6px;font-size:12px;color:var(--muted,#888);opacity:.8;pointer-events:none;z-index:5}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style></head><body>
-<span id="vercorner" title="Versión instalada de la mesa"></span>
+<span id="vercorner" title="Versión instalada"></span>
 <div class="wrap">
   <header class="top">
     <div>
@@ -193,6 +193,13 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
       if(irs[irs.length-1].estado==='corregir')return {txt:'Imagen: pide cambios',cls:'corregir',hint:'Imagen con cambios pedidos: Claude retoca y genera una versión nueva.'};
       return {txt:'Imagen por revisar',cls:'pendiente',hint:'Hay imagen nueva: falta que la revises y la apruebes.'}}
     if(it.escalando&&(Date.now()/1000-it.escalando.desde)<1800)return {txt:'Escalando…',cls:'pendiente',hint:(it.escalando.paso||'Escalando')+' · desde las '+new Date(it.escalando.desde*1000).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+'. Se pasará solo a APROBADOS_1080.'};
+    /* Toma dificil con un motor A MANO (sin API; Magnific en su web): mientras no haya clip aprobado, la etapa es esta, con el prompt del modelo y sus imagenes en la tarjeta. */
+    var MM=MANUALES[it.motor_manual];
+    if(MM&&!(it.resultados||[]).some(function(r){return r.estado==='aprobado'})){
+      var ur=(it.resultados||[]).filter(function(r){return r.via==='seedance'||(r.via==='manual'&&(r.motor||'seedance')===it.motor_manual)}).slice(-1)[0];   /* solo cuentan los clips de este modelo: los de otro motor no */
+      if(ur&&ur.estado==='corregir')return {txt:'Clip para '+MM.n+': pide cambios',cls:'corregir',hint:'Clip de '+MM.n+' con cambios pedidos: Claude ajusta el prompt de '+MM.n+'.'};
+      if(ur&&ur.estado==='pendiente')return {txt:'Clip de '+MM.n+' por revisar',cls:'pendiente',hint:'Hay un clip de '+MM.n+' subido: falta que lo revises y lo apruebes.'};
+      return {txt:'Clip para '+MM.n+' (a mano)',cls:'pendiente',hint:'Copia el prompt de '+MM.n+' y las imágenes en su orden, genéralo a mano en Magnific y sube el clip abajo.'}}
     if(it.estado==='pendiente')return {txt:'Prompt pendiente',cls:'pendiente',hint:'Mientras el prompt no esté aprobado no se gasta nada.'};
     if(it.estado==='corregir')return {txt:'Prompt: pide cambios',cls:'corregir',hint:'Prompt con cambios pedidos: Claude lo reescribe y vuelve a aprobarse.'};
     var rs=it.resultados||[],ok=rs.filter(function(r){return r.estado==='aprobado'});
@@ -381,6 +388,9 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
         :h('span',{class:'hint',text:'Es la última de esta fase.'})]))}
 
   /* ===== Fase de tomas de video (Omni / Flow): corte original, interpretacion, prompt, resultados lado a lado ===== */
+  /* Motores A MANO (sin API: Anton los lanza en la web de Magnific). Cada uno tiene su propio prompt, adaptado al modelo (formulas/modelos/*.json). */
+  var MANUALES={seedance:{n:'Seedance 2.5',prompt:'prompt_seedance',dur:'duracion_seedance',refs:'refs_seedance',ref:'@Image',pista:'Seedance 2.5: referencias @Image1, @Image2…, diálogo entre {llaves}, rangos de tiempo 0-5 s.'},
+    minimax_h3:{n:'Minimax H3',prompt:'prompt_minimax_h3',dur:'duracion_minimax_h3',refs:'refs_minimax_h3',ref:'Image ',pista:'Minimax H3: referencias «Image 1», «Image 2»…, cada una con un solo papel, líneas por tiempo [0-3 s], diálogo entre comillas.'}};
   var RUTAS=[{id:'api360',t:'API 360p (luego Nomos a 1080)',usd:0.07*1931/5792},{id:'api720',t:'API 720p',usd:0.07},{id:'flow720',t:'Flow 720p',usd:null},{id:'seedance',t:'Seedance 2.5 (Magnific) 720p',usd:0.55}];
   var INTERP=[['quien','Quién habla y quién escucha'],['emocion','Emoción de cada personaje y cómo cambia dentro del corte'],
     ['miradas','Hacia dónde mira cada uno (nunca a cámara)'],['manos','Manos y objetos: quién tiene qué'],['camara','Cámara y encuadre'],
@@ -391,7 +401,7 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
     if(fase!=='video'){g.textContent='';g.style.display='none';return}
     var usd=0,cred=0,hoy=0,hs=hoyStr(),sd=0;
     items.forEach(function(i){if(i.fase!=='video')return;(i.resultados||[]).forEach(function(r){
-      if(r.via==='api'){usd+=r.coste_usd||0;if(r.fecha===hs)hoy++}else if(r.via==='flow'){cred+=r.creditos||0}else if(r.via==='seedance'){sd+=r.coste_usd||0}})});
+      if(r.via==='api'){usd+=r.coste_usd||0;if(r.fecha===hs)hoy++}else if(r.via==='flow'||r.via==='manual'){cred+=r.creditos||0}else if(r.via==='seedance'){sd+=r.coste_usd||0}})});
     g.style.display='';g.textContent='GASTO TOTAL ≈ $'+(usd+sd).toFixed(2)+' (Omni $'+usd.toFixed(2)+(sd?' · Seedance ≈ $'+sd.toFixed(2):'')+') · Flow '+cred+' créditos · Omni hoy '+hoy+' peticiones'}
   function crearFrameFinal(it){var T=it.titulo||it.id,id='FF_'+T;
     var doc={fase:'frames_finales',orden:it.orden||0,titulo:T+' final',subtitulo:'Frame final de la toma '+T+' (parte del frame inicial aprobado)',
@@ -435,7 +445,7 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
     var nb=h('input',{type:'text',placeholder:'Qué falla en el acting o qué quieres cambiar en esta generación...','aria-label':'Nota sobre la generación'});nb.value=r.nota||'';
     var setR=function(est){var arr=(it.resultados||[]).map(function(x,j){return j===i?Object.assign({},x,{estado:est,nota:nb.value}):x});save(it.id,{resultados:arr});renderDetail()};
     nb.addEventListener('input',function(){var arr=(it.resultados||[]).map(function(x,j){return j===i?Object.assign({},x,{nota:nb.value}):x});save(it.id,{resultados:arr})});
-    var via=r.via==='flow'?'Flow':(r.via==='seedance'?'Seedance':'API');
+    var via=r.via==='flow'?'Flow':(r.via==='manual'?((MANUALES[r.motor||'seedance']||{}).n||'Manual')+' a mano':(r.via==='seedance'?'Seedance':'API'));
     var card=h('section',{class:'panel'},[
       h('div',{class:'row'},[h('b',{text:'v'+v}),h('span',{class:'chip',text:via+(r.res?' · '+r.res:'')}),det,
         r.coste_usd?h('span',{class:'chip',text:'$'+Number(r.coste_usd).toFixed(2)}):null,r.creditos?h('span',{class:'chip',text:r.creditos+' créditos'}):null,
@@ -462,7 +472,10 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
       x.onload=function(){var j={};try{j=JSON.parse(x.responseText)}catch(e){}
         if(x.status!==200||!j.path){st.textContent='Error al subir: '+(j.error||x.status);return}
         var rs=(it.resultados||[]).slice(),nv=rs.reduce(function(m,r){return Math.max(m,r.v||0)},0)+1,c=parseFloat(String(cr.value).replace(',','.'));
-        rs.push({path:j.path,v:nv,via:'flow',res:res.value,creditos:isNaN(c)?0:c,estado:'aprobado',nota:'Hecha por Anton en Flow: aprobada y terminada al subirla.',fecha:hoyStr(),bytes:j.bytes,
+        var man=MANUALES[it.motor_manual];   /* motor a mano: entra POR REVISAR (no aprobado) y con el prompt de ese modelo */
+        rs.push(man?{path:j.path,v:nv,via:'manual',motor:it.motor_manual,res:res.value,creditos:isNaN(c)?0:c,estado:'pendiente',nota:'Hecha por Anton a mano en '+man.n+': falta tu juicio de acting, mirada y voz.',fecha:hoyStr(),bytes:j.bytes,
+          prompt:(it[man.prompt]||'')+(nt.value?'\n\n[Nota: '+nt.value+']':'')}
+          :{path:j.path,v:nv,via:'flow',res:res.value,creditos:isNaN(c)?0:c,estado:'aprobado',nota:'Hecha por Anton en Flow: aprobada y terminada al subirla.',fecha:hoyStr(),bytes:j.bytes,
           prompt:finalPrompt(it)+(nt.value?'\n\n[Nota de Flow: '+nt.value+']':'')});
         save(it.id,{resultados:rs});st.textContent='Subido: '+j.path;setTimeout(renderDetail,600)};
       x.onerror=function(){st.textContent='Error de red al subir'};x.send(f)}
@@ -470,7 +483,7 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
     fi.addEventListener('change',function(){subir(fi.files[0])});
     box.addEventListener('dragover',function(e){e.preventDefault();box.classList.add('on')});box.addEventListener('dragleave',function(){box.classList.remove('on')});
     box.addEventListener('drop',function(e){e.preventDefault();box.classList.remove('on');subir(e.dataTransfer.files[0])});
-    return h('section',{class:'panel'},[h('h3',{text:'Generé esta toma en Flow'}),
+    return h('section',{class:'panel'},[h('h3',{text:MANUALES[it.motor_manual]?'Subir el clip que generé a mano en '+MANUALES[it.motor_manual].n:'Generé esta toma en Flow'}),
       h('div',{class:'ctl'},[h('label',{class:'f',text:'Resolución:'}),res,cr]),nt,box,
       h('div',{class:'hint',text:'El clip se guarda tal cual (sin recomprimir) en TOMAS/FLOW/'+T+'/ y aparece abajo, al lado del original, con el prompt que tenía la tarjeta. Entra ya aprobado: si es de 720p (o menos) se escala solo a 1080 (Nomos, unos minutos) y si ya es 1080 se copia; en los dos casos queda como ProRes en APROBADOS_1080/<Vxx>_'+T+'.mov.'})])}
 
@@ -528,11 +541,29 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
     /* Directiva rápida a Claude: no genera nada por sí sola (no hay lanzador automático); deja el pedido en la tarjeta y se lo dices a Claude: «genera los pedidos». */
     var pedido=it.pedido_motor,nmot={seedance:'Seedance 2.5 (Magnific)',omni:'Omni (API)'};
     var pb=h('div',{class:'ffbox'},[h('b',{text:'Pedir a Claude: '}),
-      h('button',{class:'ghost',title:'Claude generará esta toma con Seedance 2.5 Pro por Magnific (720p, con el prompt de esta tarjeta) cuando se lo digas',text:'Generar con Seedance 2.5 (Magnific)',onclick:function(){save(it.id,{pedido_motor:'seedance',pedido_fecha:Date.now()});renderDetail();renderLanzPedidos()}}),' ',
-      h('button',{class:'ghost',title:'Claude generará esta toma con Omni por la API cuando se lo digas',text:'Generar con Omni (API)',onclick:function(){save(it.id,{pedido_motor:'omni',pedido_fecha:Date.now()});renderDetail();renderLanzPedidos()}}),
+      h('button',{class:'ghost',title:'Claude generará esta toma con Seedance 2.5 Pro por Magnific (720p, con el prompt de esta tarjeta) cuando se lo digas',text:'Generar con Seedance 2.5 (Magnific)',onclick:function(){save(it.id,{pedido_motor:'seedance',motor_manual:'',pedido_fecha:Date.now()});renderDetail();renderLanzPedidos()}}),' ',
+      h('button',{class:'ghost',title:'Claude generará esta toma con Omni por la API cuando se lo digas',text:'Generar con Omni (API)',onclick:function(){save(it.id,{pedido_motor:'omni',motor_manual:'',pedido_fecha:Date.now()});renderDetail();renderLanzPedidos()}}),
       pedido?h('span',{class:'hint',text:' · Pedido guardado: '+(nmot[pedido]||pedido)+'. Dile a Claude «genera los pedidos».'}):null,
-      pedido?h('button',{class:'ghost',text:'Quitar pedido',onclick:function(){save(it.id,{pedido_motor:''});renderDetail();renderLanzPedidos()}}):null]);
+      pedido?h('button',{class:'ghost',text:'Quitar pedido',onclick:function(){save(it.id,{pedido_motor:''});renderDetail();renderLanzPedidos()}}):null,' ',
+      h('span',{class:'hint',text:' A mano (Magnific web, sin API): '}),
+      h('select',{'aria-label':'Motor a mano',title:'Toma difícil: la haces tú a mano en la web de Magnific. La tarjeta muestra el prompt adaptado al modelo y las imágenes en su orden.',
+        onchange:function(e){save(it.id,{motor_manual:e.target.value,pedido_motor:''});renderDetail();renderRail();renderProgress();renderLanzPedidos()}},
+        [h('option',{value:'',text:'(ninguno)'})].concat(Object.keys(MANUALES).map(function(k){var o=h('option',{value:k,text:MANUALES[k].n});if(it.motor_manual===k)o.selected=true;return o})))]);
     pp.appendChild(pb);
+    if(MANUALES[it.motor_manual]){
+      /* Prompt del modelo a mano (editable) + imagenes en el orden de sus referencias para pegarlas a mano. Lo escribe Claude en prompt_<modelo> / refs_<modelo> siguiendo formulas/modelos/<modelo>.json. */
+      var mm=MANUALES[it.motor_manual];
+      var sdp=h('textarea',{class:'prompt',id:'p_sd','aria-label':'Prompt para '+mm.n+' (a mano)',placeholder:'Claude escribe aquí el prompt de '+mm.n+' de esta toma.'});sdp.value=it[mm.prompt]||'';
+      sdp.addEventListener('input',function(){editText(it,mm.prompt,sdp.value)});
+      var box=h('div',{class:'fld'},[h('label',{class:'f',text:'Prompt para '+mm.n+' (se pega a mano; editable)'}),h('div',{class:'hint',text:mm.pista}),sdp,
+        h('div',{class:'ctl'},[h('button',{class:'ghost',text:'Copiar prompt de '+mm.n,onclick:function(e){copiar(sdp.value,e.currentTarget)}}),
+          it[mm.dur]?h('span',{class:'hint',text:'Duración sugerida: '+it[mm.dur]+' s'}):null])]);
+      var rsd=it[mm.refs]||[];
+      if(rsd.length){var gsd=rsd.map(function(r,i){return{src:r.path,cap:T+' - '+mm.ref+(i+1)+' '+(r.nota||'')}}),ths=h('div',{class:'thumbs'});
+        rsd.forEach(function(r,i){ths.appendChild(h('div',{style:'display:inline-block;margin:0 8px 8px 0;text-align:center;font-size:12px'},[
+          h('img',{class:'thumb',src:r.path,alt:r.nota||'',title:r.path,tabindex:'0',onclick:function(){openLb(gsd,i)}}),h('div',{text:mm.ref+(i+1)}),h('div',{class:'hint',text:r.nota||''}),h('div',{class:'hint',text:r.path})]))});
+        box.appendChild(h('label',{class:'f',text:'Imágenes para '+mm.n+', en este orden ('+mm.ref+'1, '+mm.ref+'2...)'}));box.appendChild(ths)}
+      pp.appendChild(box)}
     var du=h('input',{type:'text',inputmode:'decimal',value:String(it.duracion||''),'aria-label':'Duración en segundos',style:'width:90px'});
     du.addEventListener('input',function(){var x=parseFloat(String(du.value).replace(',','.'));save(it.id,{duracion:isNaN(x)?0:x})});
     pp.appendChild(h('div',{class:'ctl'},[h('label',{class:'f',text:'Duración de la toma (3 a 15 s):'}),du,h('span',{class:'hint',text:'Omni no genera menos de 3 s; se recorta en montaje.'})]));
@@ -541,9 +572,10 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
         h('button',{class:'ghost',text:'Ir a la tarjeta del frame final',onclick:function(){fase='frames_finales';sel=ff.id;render()}})])
       :h('button',{class:'ghost',title:'Para escenas complejas donde el prompt no basta: crea la tarjeta para generar el frame final con Nano Banana 2.1',text:'Escena compleja: pedir frame final',onclick:function(){crearFrameFinal(it)}}));
     /* Generar prompt: Claude no escribe el prompt hasta que lo pides aqui (ahorra contexto). El texto que se envia es SIEMPRE la caja editable (it.prompt_final). */
-    var tienePF=(it.prompt_final||'').trim()!==''||!hayPreg;   /* tarjetas antiguas (sin preguntas) parten de su prompt_es */
+    var manSD=!!MANUALES[it.motor_manual];   /* motor a mano: el prompt es el de ese modelo (caja de arriba); no se muestra el bloque de Omni */
+    var tienePF=!manSD&&((it.prompt_final||'').trim()!==''||!hayPreg);   /* tarjetas antiguas (sin preguntas) parten de su prompt_es */
     var pedidoP=it.pedir_prompt;
-    pp.appendChild(h('div',{class:'ffbox'},[h('button',{class:'primary',title:'Claude escribe el prompt con tus respuestas, las correcciones y las consideraciones; aparece abajo para que lo edites',text:tienePF?'Regenerar prompt':'Generar prompt',
+    pp.appendChild(h('div',{class:'ffbox'},[h('button',{class:'primary',title:'Claude escribe el prompt con tus respuestas, las correcciones y las consideraciones; aparece abajo para que lo edites',text:manSD?'Regenerar prompt de '+MANUALES[it.motor_manual].n:(tienePF?'Regenerar prompt':'Generar prompt'),
         onclick:function(){save(it.id,reset({pedir_prompt:Date.now()}));renderDetail()}}),
       pedidoP?h('span',{class:'hint',text:' · Pedido guardado. Dile a Claude «genera los prompts» y aparecerá abajo.'}):null,
       pedidoP?h('button',{class:'ghost',text:'Quitar pedido',onclick:function(){save(it.id,{pedir_prompt:0});renderDetail()}}):null]));
@@ -559,7 +591,7 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
     pp.appendChild(h('div',{class:'row'},[
       h('button',{class:'primary',text:'Aprobar prompt (con el acting)',onclick:function(){save(it.id,{estado:'aprobado',nota_estado:nota.value});renderRail();renderProgress();renderDetail()}}),
       h('button',{class:'danger',text:'Pedir cambios',onclick:function(){save(it.id,{estado:'corregir',nota_estado:nota.value});renderRail();renderProgress();renderDetail()}}),
-      h('button',{class:'ghost',text:'Copiar prompt',onclick:function(e){copiar(tienePF?textoFinal():finalPrompt(it),e.currentTarget)}}),h('span',{class:'sp'}),st]));
+      h('button',{class:'ghost',text:'Copiar prompt',onclick:function(e){copiar(manSD?((document.getElementById('p_sd')||{}).value||it[MANUALES[it.motor_manual].prompt]||''):(tienePF?textoFinal():finalPrompt(it)),e.currentTarget)}}),h('span',{class:'sp'}),st]));
     pp.appendChild(nota);
     var et=etapa(it);
     pp.appendChild(h('span',{class:'pill '+et.cls,text:et.txt}));
@@ -681,7 +713,7 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
   window.addEventListener('pagehide',flushT);
   $('#btnt').addEventListener('click',function(){var pn=$('#tpanel');pn.hidden=!pn.hidden;flushT();setTimeout(cargaT,500)});
   cargaT();
-  function cargaV(){fetch('/api/version',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){var vc=$('#vercorner');if(vc)vc.textContent='Mesa v'+j.version;var c=$('#verchip');if(!c)return;c.style.display=j.nueva?'':'none';c.textContent='⬆ Nueva actualización v'+(j.remota||'?')+' (tienes v'+j.version+')'}).catch(function(){})}
+  function cargaV(){fetch('/api/version',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){var vc=$('#vercorner');if(vc)vc.textContent='v'+j.version;var c=$('#verchip');if(!c)return;c.style.display=j.nueva?'':'none';c.textContent='⬆ Nueva actualización v'+(j.remota||'?')+' (tienes v'+j.version+')'}).catch(function(){})}
   cargaV();setInterval(cargaV,1800000);
   /* ---- Guion completo: cada frase del guion contra la transcripcion (con tiempos por palabra) de los clips APROBADOS. Faltan -> se resuelven aqui antes de montar; sobran -> se ignoran. */
   var GG={datos:null};

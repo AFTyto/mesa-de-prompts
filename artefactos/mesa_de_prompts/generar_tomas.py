@@ -200,6 +200,9 @@ def main():
     cola = []
     for i in ids:
         it = item(i)
+        if it.get("motor_manual"):
+            print(f"[{i}] se salta ({it['motor_manual']} a mano: lo genera el director)", flush=True)
+            continue
         if it.get("estado") != "aprobado" or it.get("ruta", "api360") != "api360":
             print(f"[{i}] se salta (no aprobada o no es api360)", flush=True)
             continue
