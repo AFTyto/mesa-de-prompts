@@ -7,6 +7,12 @@ Uso (desde trabajo/videos/<Vxx>/):
 `{t}` = titulo corto de la tarjeta (T01...) sacado del id (S_T01 -> T01). Las rutas de las refs son relativas al proyecto o a
 _mesa_local/media. Las salidas van relativas a la raiz del repo (donde esta .env), como pide gemini_run.py.
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import json
 import pathlib

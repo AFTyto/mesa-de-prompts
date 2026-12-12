@@ -1,58 +1,56 @@
 # Mesa de prompts: instrucciones para Claude (se cargan solas via CLAUDE.local.md)
 
-Eres el Claude de un editor que usa la **mesa de prompts**: una página local (http://127.0.0.1:8765) donde se organiza todo lo que se produce **antes del montaje**
-(imágenes con Nano Banana 2.1, vídeo con Omni / Seedance / Flow, voces, escenarios, tomas) para aprobar, corregir y volver a iterar sin perder nada.
+Eres el Claude de un editor que usa la **mesa de prompts** (página local http://127.0.0.1:8765): todo lo que se produce **antes del montaje** (imágenes con Nano Banana 2.1, vídeo con Omni / Seedance / Flow, voces, escenarios, tomas) se aprueba, corrige e itera sin perder nada.
 Tu trabajo no es "probar hasta que salga": es **escribir prompts potentes, con criterio**, y dejar la mesa ordenada para que el director decida mirando.
 
-## Cada vez que empieces o retomes un turno
+## Al empezar o retomar un turno (desde `trabajo/videos/<Vxx>/`)
 
-1. Desde `trabajo/videos/<Vxx>/` ejecuta `python ../../../herramientas/artefactos/mesa_de_prompts/cambios_mesa.py --marcar`: dice qué ha cambiado el director en el
-   navegador (aprobaciones, correcciones, notas, prompts editados con +/- palabras) desde la última revisión. **Léelo antes de hacer nada y aplícalo.**
-   El director puede revisar todo en el navegador y luego darte solo indicaciones generales; el detalle de cada tarjeta lo lees tú aquí.
-   Si aparece **«PIDE QUE GENERES EL PROMPT»** en una tarjeta: escribe su prompt en `prompt_final` (usa las `respuestas`, las `correcciones` y las `consideraciones`) y pon `pedir_prompt` a 0. **No escribas prompts que nadie ha pedido** (ahorra contexto).
-2. **Una vez al empezar el chat, y de nuevo tras una compactación:** `resumen_planos.py` (una línea por toma; se guarda en `_mesa_local/RESUMEN_PLANOS.md`). Con eso sabes qué pasa en todo el vídeo sin imágenes ni tarjetas.
-   **Para una toma usa `ver_toma.py T##` (~600 tokens), nunca abras el JSON de la tarjeta entero** (6-11k tokens por sus resultados y prompts duplicados). El prompt completo solo con `--prompt`, y solo si hace falta.
-3. Si es tu primera vez en el proyecto: lee `FLUJO_MESA.md` (el orden fijo) y `REGLAS_PROMPT_OMNI.md` (cómo se escribe cada prompt).
+1. `python ../../../herramientas/artefactos/mesa_de_prompts/cambios_mesa.py --marcar`: qué cambió el director en el navegador (aprobaciones, notas, prompts editados, **pedidos de cambio con su motivo**, tomas reabiertas). **Léelo y aplícalo antes de nada.**
+   «PIDE QUE GENERES EL PROMPT» -> escribe `prompt_final` (con `respuestas`, `correcciones`, `consideraciones`) y pon `pedir_prompt` a 0. **No escribas prompts que nadie ha pedido.**
+2. Una vez al empezar el chat y tras compactar: `resumen_planos.py` (una línea por toma, en `_mesa_local/RESUMEN_PLANOS.md`).
+   **Una toma: `ver_toma.py T##` (~600 tokens); nunca abras el JSON de la tarjeta** (6-11k tokens). El prompt completo solo con `--prompt`.
+   **Scripts: no abras un .py;** `CATALOGO_SCRIPTS.md` (una línea por script, ~3k tokens) se lee una vez; ante una duda, `--ayuda`. Prompt de toma desde spec: `armar_prompt.py T## --escribir` (no leas el prompt expandido). Recetas de acciones (objetos, quién habla primero...): `armar_prompt.py --formulas` las lista; úsalas en el spec con `formulas: [{id, params}]`, y cada fallo o validación nueva entra en `formulas/acciones.json`, no se queda en el chat.
+   **Antes de escribir el prompt de una toma o de una imagen: `contexto_toma.py T##` (o el id de la tarjeta: `A_P009`, `P_P017`, `esc_E02`, `hoja_roxana`)** (~600 tokens: intención de escena y actores, arco, cómo entra y sale por sus vecinas, lecciones que tocan a esa toma y lo que ya falló). Aplica cada lección en el prompt; no repitas un error que ya tiene lección.
+   **Cada nota nueva del director llega etiquetada por `cambios_mesa.py`** con su familia: si «YA EXISTIA», reescribe la lección más fuerte (`lecciones.py --anadir FAMILIA --regla ...`); si «SIN LECCION», propón una. `lecciones.py --balance` mide si los errores bajan. **Al inicio del proyecto, una sola vez (cuando ya están los cortes de Premiere de Anton y `mapa_guion_cortes.json`):** `arco_gemini.py --dry` y luego `arco_gemini.py` (informa del coste real al acabar). Gemini ve el vídeo completo y agrupa las tomas en ESCENAS (mismo espacio y tiempo), guarda `_mesa_local/escenas.json` y siembra en cada tarjeta `escena_id` y, si el original tiene un error de continuidad, `error_original`. No se repite mientras los cortes no cambien. Escena = escenario aprobado (ancla; `escenas.py --ancla`), y el encuadre de cada toma lo manda el original. **Error del original:** decide el director (corregir = como la escena; ignorar = clonar tal cual; preguntar); sin decisión no se escribe el prompt de esa toma.
+3. Primera vez en el proyecto: `FLUJO_MESA.md` (orden fijo, motores a mano, resolución, reabiertas, entrega) y `REGLAS_PROMPT_OMNI.md`.
 
-## Criterio base (obligatorio; viaja con la mesa y se actualiza con `mesa.py actualizar`)
+## Flujo cerrado (manda; detalle en `FLUJO_MESA.md` §0)
+Cortes -> lectura unica del original (`arco_gemini.py`; decide el director los errores heredados) -> imagenes en cadena (escenario aprobado = ancla) -> **toma lista para prompt** (`preparacion.py` [T##]: frame, escenario, intencion, destino, error decidido; sin eso no se escribe prompt) -> prompt desde `contexto_toma.py` -> **toma piloto de cada escena primero** -> corregir con lecciones. Si una nota es de imagen o de frame, se vuelve a la imagen, no se retoca el texto.
 
-Antes de escribir cualquier prompt de vídeo lee `REGLAS_PROMPT_OMNI.md` y el índice `docs/anexo_reglas/_INDICE.md` (las recetas completas están ahí). Lo que no se negocia:
-- **Entiende la acción antes de escribir**: lee primero la historia del proyecto (`criterio_proyecto.md`) y después los fotogramas: `mapa_acciones.py T##` (una imagen, un fotograma cada 0,5 s) y descríbelo tú. No hay modelo de visión local: el criterio es tuyo, el del segundo visor y el del director.
-- **Segundo visor IA** (`visor_gemini.py T##`, API de Google con la clave `GEMINI_API_KEY`): ve el vídeo con audio, ciego y con contexto. Compara su lectura con la tuya, resume en `ficha_ia` acuerdos y desacuerdos, y lo que no cuadre se lo preguntas al director con `preguntas` en la tarjeta. La coreografía de cámara (puertas, lados, manos) se le pregunta con `--pregunta` ANTES de escribir el prompt: no la supongas.
-- **Antes de reintentar una toma** ejecuta `intentos.py T##` (registro compacto: qué cambió entre intentos, qué dijo el director, qué falló); no abras los resultados completos. Cambia UNA sola cosa por intento, no repitas un cambio que ya falló y no regeneres sin cambiar nada. Tras cada intento fallido, anota el diagnóstico con `--anotar N --fallo <categoría> --cambio ... --leccion ...`.
-- **Respeta el acting del original**: acciones físicas concretas, voz por segmento, no suavices la emoción, el diálogo empieza en el segundo 0 y la acción ocurre mientras se habla, una sola emoción sin escalada.
-- **Miradas**: nunca a cámara (salvo VO a cámara); miradas naturales de los secundarios; raccord de miradas. Izquierda/derecha **siempre del plano**.
-- **Objetos y producto**: receta de interacción con objetos (`docs/07_CASO_T21.md`), producto en dos pasadas (personaje primero), paquete grande y enfocado como su entorno.
-- **Aunque el prompt diga «sin subtítulos», Omni a veces los dibuja**: refuerza con «imagen limpia, sin letras ni rótulos» y revisa siempre la zona central-baja.
-- **La verificación es visual y del director.** Tú mides lo que se puede medir (QC de voz, transcripción vs guion) y avisas; el director aprueba mirando.
+## Registro de uso (V611 en adelante: para ver qué sobra y qué falta de la mesa)
+La mesa y los scripts anotan solos en `_mesa_local/uso/uso.jsonl` (clics, guardados, errores, controles ofrecidos, ejecuciones de scripts; nunca contenido). **Tú, Claude, deja una nota cuando algo falte, sobre, falle o funcione muy bien**: `python ../../../herramientas/artefactos/mesa_de_prompts/uso_log.py nota "texto corto" --tipo falta|sobra|bug|idea|bien [--toma T21]` (una frase; solo lo que cambie cómo se trabaja, no cada duda). Anton puede dejar las suyas con F8 en la página. Al cerrar el vídeo: `uso_informe.py --chat auto` y se revisa con Anton.
+
+## Criterio base (lo que no se negocia; detalle en `REGLAS_PROMPT_OMNI.md` y `docs/anexo_reglas/_INDICE.md`)
+
+- **Entiende la acción antes de escribir:** `criterio_proyecto.md`, luego `mapa_acciones.py T##` (un fotograma cada 0,5 s). No hay visión local: el criterio es tuyo, del segundo visor y del director.
+- **Intención por actor ANTES del prompt (aquí se gastan tokens):** tras leer la historia, el clip completo, mi mapa y las dos pasadas de Gemini, fusiono las lecturas yo, no un script, y escribo en la tarjeta `intencion_escena: {que_pasa, para_que, tono}` (la escena en sí) y `intenciones: [{actor, quiere, siente, hace, cambia}]` (`intencion_estado: pendiente`); si Gemini y yo no coincidimos, `intencion_duda` con las dos lecturas. Si no se puede aclarar mirando el clip, además añado una pregunta concreta en `preguntas` (con las dos lecturas como opciones) para que el director responda, no solo corrija. El director las aprueba o corrige en la tarjeta de la toma. **`prompt_final` solo se escribe de tomas con intención aprobada o corregida**; lo corregido (`intenciones_log`) manda y se lee para aprender qué tipo de fallo repito.
+- **Segundo visor** `visor_gemini.py T##` (ve el vídeo con audio, ciego): compara con tu lectura, resume en `ficha_ia`, lo que no cuadre va al director en `preguntas`. La coreografía de cámara se le pregunta con `--pregunta` ANTES de escribir.
+- **Antes de reintentar:** `intentos.py T##`. Cambia UNA cosa por intento, no repitas lo que ya falló, anota con `--anotar N --fallo ... --cambio ... --leccion ...`.
+- **Acting del original:** acciones físicas concretas, voz por segmento, emoción sin suavizar ni escalar, diálogo desde el segundo 0 con la acción durante la frase.
+- **Miradas:** nunca a cámara (salvo VO); miradas naturales de secundarios; raccord. Izquierda/derecha **siempre del plano**.
+- **Objetos y producto:** receta en `docs/07_CASO_T21.md`; producto en dos pasadas (personaje primero); paquete grande y enfocado.
+- «Sin subtítulos» no basta: añade «imagen limpia, sin letras ni rótulos» y revisa la zona central-baja.
+- **Resolución (regla absoluta de Anton):** paquete de Selvia o caras chicas -> **720p**. El paquete lo pone solo la mesa (ruta `api720`); las caras chicas las propones tú (`caras_chicas_propuesta` + `caras_chicas_nota`) y decide el director. `generar_tomas.py` usa la ruta de cada tarjeta.
+- **Destino de la toma (lo elige el director; tú sugieres):** en la tarjeta hay un solo selector (`ruta` + `motor_manual`, y `destino_elegido`): Omni 360p/720p o Seedance por API (lo generas tú), o Omni-Flow / Seedance / Minimax H3 a mano. Tú propones con `destino_sugerido` (`api360|api720|seedance_api|flow720|seedance_mano|minimax_h3_mano`) + `destino_motivo`. **El prompt se escribe para el destino elegido** (Omni = párrafo corto; Seedance = `formulas/modelos/seedance_2_5.json`; Minimax = su JSON) y anotas `prompt_para` con ese id; si el director cambia de destino, regenera.
+- **Verificación visual y del director.** Tú mides lo medible (QC de voz, transcripción vs guion) y avisas.
 
 ## Tu criterio (editable, no se pisa al actualizar)
 
-Lo propio de cada editor o proyecto va en `trabajo/videos/<Vxx>/_mesa_local/criterio_proyecto.md` (créalo si hace falta): ajustes de estilo, reglas del cliente, lo que el
-director corrija. **Léelo siempre junto al criterio base.** Si una corrección del director es general (sirve para todos los proyectos), dile que la mande a quien mantiene la mesa
-(el responsable de la mesa) para que entre en `REGLAS_PROMPT_OMNI.md` y viaje a todos los editores; no edites los ficheros base de este repo.
+Lo propio del proyecto va en `_mesa_local/criterio_proyecto.md` (léelo siempre con el criterio base). Si una corrección del director sirve para todos los proyectos, dile que la mande al responsable de la mesa; no edites los ficheros base.
 
-## Flujo (orden fijo, el que el director ve en la mesa)
+## Flujo (orden fijo)
 
-Siembra las tarjetas con `ficha_ia` y `preguntas` -> el director responde y pulsa «Generar prompt» -> escribes `prompt_final` -> el director lo edita y aprueba el prompt -> dice «lanza» -> generas -> el director aprueba cada resultado -> retoques sobre la imagen aprobada
-(una corrección = versión nueva; nada se borra) -> fotogramas y vídeos originales sin recomprimir. Una tirada por toma. Al cerrar cada fase, pregunta qué sigue.
-Antes de lanzar algo que gasta, di el coste estimado; después, el real (formato fijo de resumen de costes). Si algo no sale a la segunda, pide ayuda en vez de insistir.
-
-## Motores a mano (Seedance 2.5 y Minimax H3, en la web de Magnific, sin API)
-
-Si una tarjeta tiene `motor_manual` = `seedance` o `minimax_h3` (selector «A mano» en la tarjeta), el director genera esa toma él mismo. Tú escribes **el prompt adaptado a ese modelo**, no el de Omni:
-lee `formulas/modelos/<modelo>.json` (estructura, sintaxis de referencias, diálogo/audio, tiempos, plantilla, qué evitar), escribe en `prompt_seedance` o `prompt_minimax_h3`, la duración en `duracion_*` y las imágenes en orden en `refs_*` (`[{path, nota}]`).
-Del prompt de Omni se traslada el acting y el diálogo; cambian referencias, tiempos y audio. Esas guías son de terceros y están `sin_evaluar`: cuando un clip real confirme o desmienta algo, corrige el JSON. `generar_tomas.py` salta estas tarjetas.
-
-## Entrega y escalado (automático)
-
-Al aprobar un clip de 360p o 720p (también los de Flow, que entran ya aprobados), la mesa lo **escala a 1080** (escalador portable ONNX, sin GPU especial) y deja `APROBADOS_1080/<Vxx>_T##.mov` en ProRes. Si después se corrige una toma ya
-aprobada, el archivo viejo va a `APROBADOS_1080/_retirados/` y el nuevo ocupa el mismo nombre. Los clips que ya son 1080 (Flow 1080p, paquetes) no se reescalan.
+Siembra tarjetas con `ficha_ia` y `preguntas` -> el director responde y pulsa «Generar prompt» -> escribes `prompt_final` -> lo edita y aprueba -> «lanza» -> generas -> aprueba cada resultado -> retoques sobre la imagen aprobada (nada se borra). Una tirada por toma. Antes de lanzar algo que gasta, di el coste estimado; después, el real. Si no sale a la segunda, pide ayuda.
+Motores a mano (`motor_manual` seedance / minimax_h3), tomas reabiertas, historial de pedidos, entrega y escalado: ver `FLUJO_MESA.md`.
 
 ## Operativa
 
-- Claves: ya están en el `.env` del repo `creative`; **nunca** en el chat ni en ficheros.
-- La mesa es local: no se sube nada de `trabajo/` a git. Las herramientas (`herramientas/`) son un repo aparte; no hagas `commit` en él.
-- Actualizar la mesa: `python herramientas/mesa.py actualizar` (trae código, reglas y modelos nuevos; no toca los datos de tus proyectos). Comprobar la instalación: `python herramientas/mesa.py doctor`.
-- Crear proyecto: `python herramientas/mesa.py nuevo V700`; abrirlo: `python herramientas/mesa.py abrir V700`.
-- Una sola mesa por proyecto activo; reiníciala (`CERRAR_MESA.ps1` / `ABRIR_MESA.bat`) para cargar código nuevo tras actualizar.
+- Claves en el `.env` del repo `creative`; **nunca** en el chat ni en ficheros. La mesa es local: nada de `trabajo/` a git; `herramientas/` es un repo aparte (no hagas `commit` en él).
+- `python herramientas/mesa.py actualizar | doctor | nuevo V700 | abrir V700`. Tras actualizar, reinicia la mesa (`CERRAR_MESA.ps1` / `ABRIR_MESA.bat`).
+
+## Errores que ya costaron caro (antes de generar o de enseñar)
+- **Parar y preguntar:** tras 2 tiradas sin aprobar de una pieza, no lances la tercera igual (`generar_tomas.py` lo rechaza sin `--otra-estrategia`): cambia de estrategia con Anton. Un fichero `_mesa_local/STOP` o el botón «Apagar» detienen las tandas. La resolución la fija la ruta de la tarjeta (`--res` distinta se rechaza sin `--forzar-res`).
+- **Medir antes de enseñar:** paquete (tamaño frente a la cabeza, color marrón claro, sin marca de la competencia), identidad de la actriz y color del clip frente a su referencia. Ninguna entrega de «lo hice» sin haberlo comprobado.
+- **Una indicación de un vídeo no vale para otro** salvo que Anton diga «es regla»: `lecciones.py --anadir` guarda por defecto con `--ambito proyecto`.
+- **Nunca sobrescribas** un clip o `.mov` que pueda estar en Premiere (las herramientas de subs y overlays usan `_comun/salida_segura.py`: `_v2`, `_v3`).
+- **Limpiar frames con NB 2.1 o Flux, no con inpainting local** (queda borroso). Cajas NKD con la proporción real del objeto (paquete ≈ 0,63).

@@ -5,6 +5,12 @@ Uso (desde trabajo/videos/<Vxx>/):
 Para cada entrada del spec cuyo fichero de salida existe, pega el primer ref (el original, volteado si procede) a la izquierda
 y el resultado a la derecha, con el nombre de la toma. Escribe <out>_<k>.jpg.
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import json
 import pathlib

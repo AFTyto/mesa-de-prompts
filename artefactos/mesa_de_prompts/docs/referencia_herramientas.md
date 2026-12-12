@@ -1,6 +1,6 @@
 # Referencia de herramientas (generada de los docstrings)
 
-Generada el 01/12/2026 09:05 con `generar_referencia_herramientas.py`. No editar a mano: se regenera. Para el mapa por propósito, ver `04_HERRAMIENTAS.md`.
+Generada el 12/12/2026 18:26 con `generar_referencia_herramientas.py`. No editar a mano: se regenera. Para el mapa por propósito, ver `04_HERRAMIENTAS.md`.
 
 
 ## herramientas/_comun
@@ -16,8 +16,29 @@ Generada el 01/12/2026 09:05 con `generar_referencia_herramientas.py`. No editar
 
 Paquetes de terceros: ninguno · Variables de entorno: COMFY_API, PBB_PROYECTO · 31 líneas
 
+### `salida_segura.py`
+
+> Ruta de salida que nunca sobrescribe (regla de Anton, V729: un clip que ya esta en la secuencia de Premiere se corrompe si se reescribe).
+> Uso:  from salida_segura import libre ; out = libre("V729_ES_subs_cajas.mov")  # -> V729_ES_subs_cajas.mov, o _v2, _v3... si ya existe
+> Importable desde cualquier script de herramientas/ (anade _comun al path).
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 17 líneas
+
 
 ## herramientas/artefactos/mesa_de_prompts
+
+### `aditivos_meta.py`
+
+> Mesa de prompts - ADITIVOS («Extras» en la pantalla): frases que se anaden al final de un prompt.
+> 
+> Cada aditivo puede llevar, ademas de `id` y `texto`:
+>   nombre  nombre corto para el boton (el texto completo sale al pasar el raton y va en el prompt)
+>   fases   fases en las que se OFRECE en la lista de Extras (si no tiene, se ofrece en todas)
+>   auto    fases en las que se AÑADE SOLO a todo prompt, sin que nadie lo marque (una tarjeta puede quitarlos con `sin_auto: true`)
+> Esos datos viven en plantilla_proyecto/_mesa_local/config/aditivos.json; los proyectos antiguos (que tienen su propia copia sin esos campos) los reciben por id al cargar.
+> Lo usan la web (via /api/state), generar_tomas.py, construir_jobs.py y preparar_manuales.py: asi el prompt que ves es el que se envia.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 52 líneas
 
 ### `agregar_resultado.py`
 
@@ -44,7 +65,7 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 38 líneas
 > HALLAZGO (30 nov 2026, 139 clips de V565 y V623): los rasgos del AUDIO NO predicen si Anton aprueba (validacion cruzada dejando uno fuera: AUC 0,32, peor que el azar), asi que NO se pone nota por toma.
 > Lo que si ensena el informe son los MOTIVOS de las correcciones (notas de Anton), que son visuales y de acting: se usan para escribir mejores prompts.
 
-Paquetes de terceros: ninguno · Variables de entorno: ninguna · 161 líneas
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 167 líneas
 
 ### `aprobados.py`
 
@@ -54,7 +75,8 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 161 líneas
 > <proyecto>/APROBADOS_1080/<Vxx>_T##.mov  (p. ej. V565_T01.mov; la union T44+T45 queda como V565_T44.mov), para seguir la secuencia del montaje.
 >   - clip de API a 360p: se escala a 1080 y se copia el 1080;
 >     se escala con el ESCALADOR PORTABLE (escalador_portable/escalar.py: receta de upscale basic 65 % Nomos + 35 % lanczos + grano, ONNX, vale en AMD/NVIDIA/CPU, sin ComfyUI).
->   - clip que ya es >= 1080 (Flow, paquetes): no se reescala.
+>   - clip de Flow a 720p (o de cualquier resolucion < 1080 de ancho): se escala a 1080 igual que los de API (comprobado de punta a punta el 1 dic 2026);
+>   - clip que ya es >= 1080 (Flow 1080p, paquetes): no se reescala.
 >   - FORMATO DE ENTREGA (decidido por Anton el 30 nov 2026, automatico): ProRes .mov, todo fotograma clave (decodifica rapido en Premiere), audio PCM 48 kHz, 10 bits 4:2:2,
 >     con el perfil elegido por la duracion para que el peso no se dispare (~22 MB/s HQ, ~15 MB/s 422, ~10 MB/s LT a 1080x1920 y 24 fps; un clip pesa como maximo ~180 MB):
 >       hasta 8 s -> ProRes 422 HQ · hasta 12 s -> ProRes 422 · mas de 12 s -> ProRes 422 LT.
@@ -64,7 +86,7 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 161 líneas
 >   python <repo>\herramientas\artefactos\mesa_de_prompts\aprobados.py --todo        (revisa todas las tarjetas)
 >   python <repo>\herramientas\artefactos\mesa_de_prompts\aprobados.py V_T05          (una)
 
-Paquetes de terceros: ninguno · Variables de entorno: ninguna · 209 líneas
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 223 líneas
 
 ### `aprobados_imagenes.py`
 
@@ -82,7 +104,48 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 209 líneas
 >   python <repo>\herramientas\artefactos\mesa_de_prompts\aprobados_imagenes.py --todo      (revisa todas las tarjetas de esas fases)
 >   python <repo>\herramientas\artefactos\mesa_de_prompts\aprobados_imagenes.py ret_patricia (una)
 
-Paquetes de terceros: ninguno · Variables de entorno: ninguna · 112 líneas
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 115 líneas
+
+### `arco_gemini.py`
+
+> Mesa de prompts - ANALISIS UNICO DEL VIDEO COMPLETO por ESCENAS (se hace UNA vez, al inicio del proyecto, y acompana todo el proyecto).
+> 
+> Por que existe: la API de Gemini no recuerda entre llamadas, y mandarle el video entero en cada toma cuesta ~263 tokens por segundo. Se le manda UNA vez y su lectura se guarda como TEXTO
+> (barato de reenviar: 2-4k tokens) y como datos: _mesa_local/escenas.json. No se vuelve a generar mientras los cortes no cambien (se guarda su huella).
+> Parte de los cortes precisos de Anton hechos en Premiere (mapa_guion_cortes.json, que da las tomas y su tiempo): sin ellos no se lanza.
+> 
+> ESCENA = mismo espacio en el mismo lapso de tiempo (un video puede tener 1 o 100). Dentro de una escena el escenario es el mismo, pero el encuadre cambia por toma (plano mas cerrado,
+> otra profundidad de campo, un contraplano que ensena OTRO LADO del espacio): eso lo manda el original. Como copiamos 1:1, los errores de continuidad del original se heredan:
+> Gemini los marca (errores_original) con una decision recomendada (corregir si rompe lo que ve el espectador, ignorar si es sutil, preguntar si dudoso) y el director decide en la tarjeta.
+> 
+> Uso (desde trabajo/videos/<Vxx>/, con mapa_guion_cortes.json y el video completo del original):
+>     python <repo>\herramientas\artefactos\mesa_de_prompts\arco_gemini.py --dry          # NO llama: video elegido, peso, duracion, tomas y tokens aproximados
+>     python ...\arco_gemini.py [--video ruta.mp4] [--modelo gemini-3.5-flash]           # llama una vez; guarda CLIPS/mapa/ESCENAS.gemini.json + _mesa_local/escenas.json + arco en criterio_proyecto.md
+>     python ...\arco_gemini.py --forzar                                                  # repite (si cambiaron los cortes); conserva anclas y decisiones de las escenas y errores que no cambiaron
+>   Sin --forzar no repite mientras la huella de los cortes sea la misma. Si cambiaron, avisa y para.
+> Siembra en las tarjetas de cada toma: escena_id, escena_nombre y, si hay error del original, error_original {descripcion, gravedad, recomendada, decision:'' (la pone el director)}.
+> …
+
+Paquetes de terceros: escenas, uso_log · Variables de entorno: GEMINI_API_KEY, MESA_VISOR_MODELO · 171 líneas
+
+### `armar_prompt.py`
+
+> Mesa de prompts - ARMAR EL PROMPT de una toma de video a partir de un spec minimo y la biblioteca (personajes, lugares, bloques). Claude no lee el prompt expandido.
+> 
+> Que hace: lee _mesa_local/specs/T##.json (solo lo propio de la toma: resumen, objetos, eventos, miradas, camara, emocion, voces, sonido, consistencia, que personajes con que ropa,
+> que lugar) y lo expande con _mesa_local/biblioteca/personajes.json, lugares.json y herramientas/.../formulas/bloques.json al prompt completo de Omni.
+> Entrada:  _mesa_local/specs/T##.json  (campos al final)  +  biblioteca del proyecto  +  formulas/bloques.json (global, viaja con la mesa).
+> Salida:   por defecto IMPRIME solo un resumen (tokens aprox., refs, avisos). --ver imprime el prompt; --escribir lo guarda en la tarjeta V_T##.json (prompt_final).
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>\herramientas\artefactos\mesa_de_prompts\armar_prompt.py T01 [T02 ...|--todo] [--comparar] [--ver] [--escribir] [--forzar]
+>   --comparar  compara con el prompt_final/prompt_es que ya tiene la tarjeta (palabras en comun, sin tocar nada).
+>   --escribir  guarda en la tarjeta prompt_final y prompt_armado_sha; si el director edito el prompt a mano desde el ultimo armado, NO lo pisa (usa --forzar).
+> Cuando NO usarlo: el acting, el dialogo y las miradas de cada toma se escriben a mano en el spec; esto solo expande lo estable. No genera nada de pago.
+> Formulas de acciones: en el spec, "formulas": [{"id", "params"}]; `--formulas` lista las que hay (formulas/acciones.json).
+> Campos del spec: duracion, resumen (o intro_texto verbatim), personajes [{id, ropa}], lugar {id, anclajes} o lugar_texto, objetos, eventos, miradas, camara, emocion,
+>   voces {nadie:"..."} o {dialogo:[{quien, tono, frase, matiz}]} o voces_texto (verbatim), sonido, consistencia, imagen_limpia (true/false).
+
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 181 líneas
 
 ### `calcular_linea_base.py`
 
@@ -109,7 +172,19 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 62 líneas
 >     python ... --todo                                                                  # ignora la foto: resumen de todas las tarjetas con algo pendiente
 > Primera vez (sin foto): todo cuenta como nuevo; Claude debe usar --marcar tras leerlo.
 
-Paquetes de terceros: ninguno · Variables de entorno: ninguna · 94 líneas
+Paquetes de terceros: lecciones, preparacion, uso_log · Variables de entorno: ninguna · 151 líneas
+
+### `catalogo_scripts.py`
+
+> Mesa de prompts - CATALOGO CORTO DE SCRIPTS: una linea por script de la mesa (que hace + como se lanza), sacada de su docstring, para que Claude lo lea UNA vez
+> en vez de abrir cada .py o la referencia larga (docs/referencia_herramientas.md, ~110 KB).
+> 
+> Entrada:  los .py de esta carpeta (solo lee sus docstrings; no ejecuta nada).
+> Salida:   CATALOGO_SCRIPTS.md junto a este script (~3k tokens). Imprime solo cuantos scripts catalogo.
+> Uso (desde cualquier carpeta):  python <repo>\herramientas\artefactos\mesa_de_prompts\catalogo_scripts.py
+> Cuando NO usarlo: no sustituye al docstring completo; ante una duda, `python <script> --ayuda` o leer solo su docstring. Se regenera al anadir o cambiar un script.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 44 líneas
 
 ### `checklist_toma.py`
 
@@ -131,7 +206,7 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 94 líneas
 >  "preguntas": [{"id": "pesa_en_mano", "tipo": "cambio_unico", "region": "zona_pesa",             # cambio_unico = un estado que cambia UNA vez
 > …
 
-Paquetes de terceros: PIL, cv2, numpy · Variables de entorno: ninguna · 455 líneas
+Paquetes de terceros: PIL, cv2, numpy, uso_log · Variables de entorno: ninguna · 461 líneas
 
 ### `construir_jobs.py`
 
@@ -153,7 +228,21 @@ Paquetes de terceros: PIL, cv2, numpy · Variables de entorno: ninguna · 455 l�
 > 
 > …
 
-Paquetes de terceros: ninguno · Variables de entorno: ninguna · 75 líneas
+Paquetes de terceros: aditivos_meta, uso_log · Variables de entorno: ninguna · 83 líneas
+
+### `contexto_toma.py`
+
+> Mesa de prompts - CONTEXTO PARA ESCRIBIR EL PROMPT DE UNA TOMA (~400-700 tokens), todo en un bloque, sin abrir la tarjeta entera.
+> 
+> Junta lo que Claude necesita ademas de entender el clip: (1) la intencion de la escena y de cada actor ya aprobada, (2) donde encaja la toma en el arco de la historia,
+> (3) como entra y como sale la toma por sus vecinas (emocion, ultima/primera frase, para frases compartidas y emocion constante; NO ropa ni raccord de imagen: eso lo deciden las imagenes),
+> (4) las lecciones de prompt que tocan a esta toma (formulas/lecciones.json), (5) lo que ya fallo en esta toma (notas del director de intentos anteriores).
+> El arco se lee de _mesa_local/criterio_proyecto.md, seccion «Arco», con lineas tipo `T05-T08: aqui el marido se rompe por primera vez`.
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>\herramientas\artefactos\mesa_de_prompts\contexto_toma.py T05 [T06 ...]
+> No genera nada ni gasta. No sustituye a mapa_acciones.py ni al visor de Gemini: es lo que rodea a la toma.
+
+Paquetes de terceros: escenas, lecciones, uso_log · Variables de entorno: ninguna · 143 líneas
 
 ### `describir_toma.py`
 
@@ -175,7 +264,7 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 75 líneas
 > Modelo, llama.cpp y Whisper PROPIOS de este flujo, en trabajo\_tools\ (fuera de git), independientes de los modelos que Anton usa para otras cosas:
 > …
 
-Paquetes de terceros: PIL, cv2, numpy, whisper · Variables de entorno: LLAMACPP_DIR, QWENVL_GGUF, QWENVL_MMPROJ, WHISPER_PT · 668 líneas
+Paquetes de terceros: PIL, cv2, numpy, uso_log, whisper · Variables de entorno: LLAMACPP_DIR, QWENVL_GGUF, QWENVL_MMPROJ, WHISPER_PT · 674 líneas
 
 ### `detectar_cortes.py`
 
@@ -187,7 +276,7 @@ Paquetes de terceros: PIL, cv2, numpy, whisper · Variables de entorno: LLAMACPP
 > Sin dependencias (solo ffmpeg/ffprobe en el PATH). Revisa el resultado con una hoja de contactos: los cortes falsos (zoom,
 > movimiento fuerte) se descartan editando cortes_premiere.json.
 
-Paquetes de terceros: ninguno · Variables de entorno: ninguna · 56 líneas
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 62 líneas
 
 ### `empaquetar_mesa.py`
 
@@ -204,6 +293,24 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 56 líneas
 > Lo que NO va (por tamano o licencia): modelos Qwen3-VL y Whisper (~27 GB), llama.cpp (~680 MB), ComfyUI y sus modelos, claves (.env, variables de usuario).
 
 Paquetes de terceros: ninguno · Variables de entorno: ninguna · 71 líneas
+
+### `escenas.py`
+
+> Mesa de prompts - ESCENAS del proyecto (datos de _mesa_local/escenas.json) y errores heredados del original.
+> 
+> ESCENA = mismo espacio en el mismo lapso de tiempo. Dentro de una escena el escenario es el mismo y el encuadre cambia por toma (lo manda el original); un contraplano que ensena otro lado
+> del espacio es un LADO de la escena: se aprueba una vez y las demas tomas de ese lado lo reutilizan. El ANCLA de una escena es la imagen aprobada de su escenario.
+> Los errores de continuidad del original se heredan (copiamos 1:1): cada uno tiene una decision del director (corregir | ignorar | preguntar) en la tarjeta de su toma.
+> Lo crea arco_gemini.py (una vez por proyecto); esto lo lee y lo mantiene.
+> 
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>\herramientas\artefactos\mesa_de_prompts\escenas.py --listar                 # una linea por escena (tomas, lugar, ancla, errores pendientes)
+>     python ...\escenas.py --errores                                                           # errores del original por decidir y los ya decididos
+>     python ...\escenas.py --ancla E02 ruta/imagen.png [--lado principal]                      # fija la imagen aprobada del escenario (o de un lado) de esa escena
+>     python ...\escenas.py --decidir T29 corregir|ignorar|preguntar [--nota "..."]              # registra la decision sobre el error del original de esa toma
+> No genera nada ni gasta.
+
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 245 líneas
 
 ### `generar_pdf.py`
 
@@ -238,14 +345,14 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 55 líneas
 > saca los tiempos de palabra (palabras_toma.py), y anade el resultado a la tarjeta (via seedance, estado pendiente) por la API de la mesa.
 > Coste de referencia medido el 19 oct 2026: 1080p = 8.105 creditos por clip de 10 s (~$0,97/s); 720p y 480p cuestan menos. La API no devuelve el coste: se estima por segundo.
 
-Paquetes de terceros: ninguno · Variables de entorno: MAGNIFIC_API_KEY · 139 líneas
+Paquetes de terceros: uso_log · Variables de entorno: MAGNIFIC_API_KEY · 145 líneas
 
 ### `generar_tomas.py`
 
 > Mesa de prompts - GENERADOR MANUAL de tomas de video (fase 8).
 > 
 > Lo lanza Claude a mano, una tanda cada vez; no hay proceso vigilando ni boton en la mesa (Anton quito el lanzador automatico el 24 nov 2026).
-> Genera con Omni (API, 360p) las tarjetas V_T## indicadas EN ESE ORDEN, de 2 en 2, pasa el QC (qc.py) y registra cada clip como resultado nuevo
+> Genera con Omni (API; 360p, o 720p si la ruta de la tarjeta es api720: paquete de Selvia o caras chicas) las tarjetas V_T## indicadas EN ESE ORDEN, de 2 en 2, pasa el QC (qc.py) y registra cada clip como resultado nuevo
 > (pendiente de la aprobacion de Anton). Se detiene al llegar al tope diario de peticiones (cuota de Omni 1.2 Tier 1 = 40) o de gasto. Sin reintentos.
 > Solo genera tarjetas con estado «aprobado» y ruta api360. Una tarjeta ya generada con el mismo prompt (huella) se salta, salvo --rehacer.
 > 
@@ -253,7 +360,7 @@ Paquetes de terceros: ninguno · Variables de entorno: MAGNIFIC_API_KEY · 139 l
 >   python <repo>\herramientas\artefactos\mesa_de_prompts\generar_tomas.py --ids V_T05,V_T06 [--rehacer] [--tope 40] [--tope-usd 15] [--concurrencia 2]
 > Las claves se leen de .env (Gemini) y de la variable de usuario ELEVENLABS_API_KEY al usarlas; nunca se imprimen.
 
-Paquetes de terceros: ninguno · Variables de entorno: ELEVENLABS_API_KEY · 220 líneas
+Paquetes de terceros: aditivos_meta, uso_log · Variables de entorno: ELEVENLABS_API_KEY · 254 líneas
 
 ### `hoja_resultados.py`
 
@@ -264,7 +371,24 @@ Paquetes de terceros: ninguno · Variables de entorno: ELEVENLABS_API_KEY · 220
 > Para cada entrada del spec cuyo fichero de salida existe, pega el primer ref (el original, volteado si procede) a la izquierda
 > y el resultado a la derecha, con el nombre de la toma. Escribe <out>_<k>.jpg.
 
-Paquetes de terceros: PIL · Variables de entorno: ninguna · 42 líneas
+Paquetes de terceros: PIL, uso_log · Variables de entorno: ninguna · 48 líneas
+
+### `intentos.py`
+
+> Mesa de prompts - REGISTRO DE INTENTOS de una toma: que se probo, que cambio de un intento a otro, que dijo el director y que fallo. Para reintentar sin releer los resultados.
+> 
+> Que hace: lee los resultados de la tarjeta V_T##.json (cada intento guarda su prompt, nota del director, via, coste) y muestra UNA linea o dos por intento, con lo que cambio el
+> prompt respecto al intento anterior (frases anadidas y quitadas, calculadas solo). Tu diagnostico (categoria del fallo, el cambio que hiciste, la leccion) se anota aparte con --anotar
+> y queda en la tarjeta (campo intentos_notas); la mesa lo pinta en el bloque "Intentos" de la tarjeta.
+> Antes de reintentar una toma: ejecuta esto, NO abras los resultados completos. No repitas un cambio que ya fallo; cambia UNA sola cosa por intento.
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>\herramientas\artefactos\mesa_de_prompts\intentos.py T04              # registro de la toma
+>     python <repo>\herramientas\artefactos\mesa_de_prompts\intentos.py T04 --anotar 3 --fallo continuidad --cambio "..." --leccion "..."
+>     python <repo>\herramientas\artefactos\mesa_de_prompts\intentos.py --todo           # resumen del proyecto: tomas con 2+ intentos
+> Categorias de fallo (lista cerrada): objeto, mirada, voz, camara, corte, continuidad, moderacion, texto, acting, producto, otro.
+> Cuando NO usarlo: para ver el clip o el prompt completo (abre la tarjeta o el resultado). No genera nada ni gasta.
+
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 124 líneas
 
 ### `jobs_desde_mesa.py`
 
@@ -277,7 +401,7 @@ Paquetes de terceros: PIL · Variables de entorno: ninguna · 42 líneas
 > `{t}` = titulo corto de la tarjeta (T01...) sacado del id (S_T01 -> T01). Las rutas de las refs son relativas al proyecto o a
 > _mesa_local/media. Las salidas van relativas a la raiz del repo (donde esta .env), como pide gemini_run.py.
 
-Paquetes de terceros: ninguno · Variables de entorno: ninguna · 51 líneas
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 57 líneas
 
 ### `jobs_limpiar_planos.py`
 
@@ -290,6 +414,27 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 51 líneas
 > Salida: TOMAS/LIMPIOS/T<nn>_limpio_v<v>.png. Las rutas del jobs son relativas a la raiz del repo (donde esta .env).
 
 Paquetes de terceros: ninguno · Variables de entorno: ninguna · 44 líneas
+
+### `lecciones.py`
+
+> Mesa de prompts - LECCIONES DE PROMPT: la memoria de los errores que el director ya corrigio, para no repetirlos.
+> 
+> Que hace:
+>   1. BALANCE: lee las notas del director (pedidos de cambio, notas de resultados rechazados, correcciones) de TODOS los proyectos con mesa (trabajo/videos/*/_mesa_local, sin los _SIM*),
+>      las clasifica en familias de error (lista cerrada, por palabras clave) y cuenta notas, tomas distintas y proyectos por familia, y cuantas siguen apareciendo DESPUES de que existiera su leccion.
+>   2. LECCIONES: formulas/lecciones.json guarda una regla de prompt por familia (la que Claude debe aplicar al escribir). `--para T##` imprime solo las que tocan a esa toma (pocas lineas).
+>   3. CIERRE DEL CIRCUITO: cambios_mesa.py etiqueta cada nota nueva del director con su familia y dice si ya habia leccion (entonces no se aplico: reescribirla mas fuerte) o no (proponer una).
+> 
+> Uso (desde trabajo/videos/<Vxx>/ salvo --balance, que mira todos los proyectos):
+>     python <repo>\herramientas\artefactos\mesa_de_prompts\lecciones.py --balance [--proyectos V565,V569] [--guardar]   # tabla de familias (--guardar escribe veces/ultima_vez en lecciones.json)
+>     python ...\lecciones.py --para T05                         # lecciones que tocan a esa toma (segun su tarjeta)
+>     python ...\lecciones.py --listar                           # todas las lecciones, una linea cada una
+>     python ...\lecciones.py --anadir FAMILIA --regla "..." [--aplica dialogo,paquete] [--titulo "..."]   # crea o reemplaza la leccion de esa familia (queda 'por_validar' hasta que Anton la confirme)
+>     python ...\lecciones.py --validar FAMILIA                  # pasa la leccion a 'activa' (Anton la confirmo con un clip aprobado)
+>     python ...\lecciones.py --clasificar "texto de una nota"   # dice a que familias pertenece
+> No genera nada ni gasta. Es una ayuda para escribir mejores prompts; la decision visual sigue siendo del director.
+
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 283 líneas
 
 ### `mapa_acciones.py`
 
@@ -308,7 +453,7 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 44 líneas
 > Las palabras se guardan en CLIPS/mapa/<T>.palabras.json (no se vuelve a pagar el STT). La clave se lee del entorno o de la variable
 > de usuario ELEVENLABS_API_KEY; nunca se imprime.
 
-Paquetes de terceros: PIL · Variables de entorno: ELEVENLABS_API_KEY · 140 líneas
+Paquetes de terceros: PIL, uso_log · Variables de entorno: ELEVENLABS_API_KEY · 146 líneas
 
 ### `mapa_html.py`
 
@@ -331,7 +476,7 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 52 líneas
 > Escribe MAPA_PLANOS.html (se ve en http://127.0.0.1:8765/MAPA_PLANOS.html con la mesa abierta) y mapa_planos.json.
 > Miniaturas en _mesa_local/media/thumbs/ (los originales no se tocan).
 
-Paquetes de terceros: PIL · Variables de entorno: ninguna · 283 líneas
+Paquetes de terceros: PIL, uso_log · Variables de entorno: ninguna · 289 líneas
 
 ### `mapa_simple.py`
 
@@ -366,7 +511,22 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 96 líneas
 > Imprime una linea por tarjeta con pedido_motor (seedance | omni), su duracion, ruta, estado del prompt y si ya tiene clip. Quien genera es Claude, a mano:
 >   seedance -> generar_seedance.py <id>      omni -> generar_tomas.py --ids <id>   (luego se vacia pedido_motor de la tarjeta)
 
-Paquetes de terceros: ninguno · Variables de entorno: ninguna · 12 líneas
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 18 líneas
+
+### `preparacion.py`
+
+> Mesa de prompts - COMPUERTA «lista para prompt» y toma PILOTO por escena (la misma regla que aplica la web, para que Claude la vea por terminal).
+> 
+> Una toma de video no pide su prompt hasta tener: frame inicial aprobado (y su swap/limpio/paquete aprobados), escenario de su escena aprobado, intencion aprobada,
+> destino elegido por el director y el error del original decidido. Cada escena se genera empezando por su toma PILOTO (la primera): hasta que su clip no esta aprobado,
+> las demas de la escena no piden generacion. «Saltar la compuerta» (campo compuerta_saltada) es una excepcion visible, toma a toma.
+> 
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>\herramientas\artefactos\mesa_de_prompts\preparacion.py            # resumen: cuantas tomas listas, cuales y que les falta (una linea por escena)
+>     python ...\preparacion.py T21                                                    # que le falta a esa toma, y quien es el piloto de su escena
+> No genera nada ni gasta. Lo importa cambios_mesa.py (avisa si piden prompt de una toma sin preparar).
+
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 123 líneas
 
 ### `preparar_clips.py`
 
@@ -378,7 +538,7 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 12 líneas
 > Uso (desde trabajo/videos/<Vxx>/, con cortes_premiere.json y REF/<video>.mp4):
 >     python <repo>\herramientas\artefactos\mesa_de_prompts\preparar_clips.py --video REF\V565_Reference.mp4 [--solo 67 68]
 
-Paquetes de terceros: ninguno · Variables de entorno: ninguna · 53 líneas
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 59 líneas
 
 ### `preparar_manuales.py`
 
@@ -392,7 +552,7 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 53 líneas
 > el prompt final de la tarjeta en prompt_<titulo>.txt y un LEEME con la regla de la vfinal.
 > Si no se pasan --ids, usa los items de la mesa con manual=true.
 
-Paquetes de terceros: ninguno · Variables de entorno: ninguna · 51 líneas
+Paquetes de terceros: aditivos_meta · Variables de entorno: ninguna · 52 líneas
 
 ### `resultados_a_mesa.py`
 
@@ -411,6 +571,20 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 51 líneas
 
 Paquetes de terceros: ninguno · Variables de entorno: ninguna · 45 líneas
 
+### `resumen_planos.py`
+
+> Mesa de prompts - RESUMEN DE PLANOS del proyecto: una linea por toma (~50 tokens x 100 tomas = ~5k) para leer UNA vez el plano completo, sin imagenes ni tarjetas.
+> 
+> Que hace: recorre las tarjetas de video (_mesa_local/items/V_T*.json) y escribe una linea por toma: numero, tiempo, escena, quien y que pasa, dialogo y en que etapa va
+> (prompt pendiente / aprobado, clip por revisar / corregir / aprobado, numero de intentos). Lo guarda en _mesa_local/RESUMEN_PLANOS.md (para releer tras una compactacion del chat) y
+> lo imprime. Lee una vez al empezar el chat y de nuevo tras compactar; para el detalle de una toma usa ver_toma.py.
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>\herramientas\artefactos\mesa_de_prompts\resumen_planos.py [--solo-escritura] [--desde T10 --hasta T20]
+>   --solo-escritura  guarda el fichero sin imprimir. --desde/--hasta  recorta el rango impreso (el fichero siempre lleva todas).
+> Cuando NO usarlo: para ver una toma concreta (ver_toma.py) ni para el historial de reintentos (intentos.py). No modifica las tarjetas ni genera nada.
+
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 84 líneas
+
 ### `reunir_aprobadas.py`
 
 > Mesa de prompts - reune en TOMAS/APROBADAS/T<nn>.png todas las imagenes finales de las tomas.
@@ -426,7 +600,7 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 45 líneas
 >     python <repo>\herramientas\artefactos\mesa_de_prompts\reunir_aprobadas.py --mesa _mesa [--fase swapA]
 >         [--patron "TOMAS/A/{t}_A_v{v}.png"] [--destino TOMAS/APROBADAS]
 
-Paquetes de terceros: PIL · Variables de entorno: ninguna · 71 líneas
+Paquetes de terceros: PIL, uso_log · Variables de entorno: ninguna · 77 líneas
 
 ### `sembrar_planos.py`
 
@@ -438,7 +612,7 @@ Paquetes de terceros: PIL · Variables de entorno: ninguna · 71 líneas
 >         --aprobados T08:4 --descartar-v 1 --prompts 1=prompt_paquete.txt 2=prompt_paquete_t08.txt 4=prompt_paquete_t08_v4.txt
 > Lee TOMAS/LIMPIOS/T<nn>_limpio_v<v>.png y TOMAS/PAQUETE/T<nn>_paq_v<v>.png. Fotograma original: STILLS/inicios/T<nn>.jpg.
 
-Paquetes de terceros: ninguno · Variables de entorno: ninguna · 92 líneas
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 98 líneas
 
 ### `sembrar_toma_video.py`
 
@@ -452,11 +626,11 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 92 líneas
 > interpretacion {...}, riesgos, prompt_es, frame_inicial opcional, union opcional [44, 45] para cortes falsos que son un solo plano, extra opcional)
 > y escribe _mesa_local/items/V_T<nn>.json. No pisa una tarjeta con resultados o aprobada salvo --forzar.
 
-Paquetes de terceros: ninguno · Variables de entorno: ninguna · 80 líneas
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 94 líneas
 
 ### `sembrar_vo.py`
 
-> Mesa de prompts - siembra la pestaña «9 · VO»: una tarjeta por cada frase de voz en off, generada con el PERSONAJE HABLANDO A CAMARA.
+> Mesa de prompts - siembra la fase «9 · VO»: una tarjeta por cada frase de voz en off, generada con el PERSONAJE HABLANDO A CAMARA.
 > Regla de Anton (30 nov 2026): la VO no se genera «en off» (cambia el timbre); se genera con el personaje a camara, se aprueba en la pestaña VO y,
 > al aprobarla, aprobados.py la deja en APROBADOS_1080/<Vxx>_T##_VO.mp4: esa VO va DETRAS de la toma T##; en edicion se usa solo su audio.
 > 
@@ -471,7 +645,7 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 80 líneas
 > La tarjeta se clona de la plantilla (una toma ya aprobada donde ese personaje habla a camara en el mismo encuadre: fotograma inicial, refs, voz).
 > Las tarjetas nacen en estado «pendiente»: Anton aprueba el prompt y dice «lanza» (generar_tomas.py --ids V_T27_VO,...). No genera nada ni gasta.
 
-Paquetes de terceros: ninguno · Variables de entorno: ninguna · 186 líneas
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 192 líneas
 
 ### `servidor_local.py`
 
@@ -488,7 +662,7 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 186 líneas
 > Claude (u otro script) puede editar los .json directamente: la pagina se refresca sola en 2-3 s.
 > Solo escucha en 127.0.0.1.
 
-Paquetes de terceros: aprobados, aprobados_imagenes, transcribir_tomas · Variables de entorno: ninguna · 527 líneas
+Paquetes de terceros: PIL, aditivos_meta, aprobados, aprobados_imagenes, transcribir_tomas, uso_log · Variables de entorno: ninguna · 644 líneas
 
 ### `transcribir_tomas.py`
 
@@ -508,7 +682,39 @@ Paquetes de terceros: aprobados, aprobados_imagenes, transcribir_tomas · Variab
 >   python .../transcribir_tomas.py --informe                                                        estado del guion completo contra los clips APROBADOS
 > Lo llama el servidor de la mesa al guardar una tarjeta con un resultado nuevo (en segundo plano). Coste: ~0,001 $ por clip de 10 s. Necesita ELEVENLABS_API_KEY en .env.
 
-Paquetes de terceros: aprobados · Variables de entorno: ELEVENLABS_API_KEY, ELEVENLABS_STT_MODEL · 274 líneas
+Paquetes de terceros: aprobados, uso_log · Variables de entorno: ELEVENLABS_API_KEY, ELEVENLABS_STT_MODEL · 280 líneas
+
+### `uso_informe.py`
+
+> Mesa de prompts - INFORME DE USO: que sobra y que falta, a partir de _mesa_local/uso/uso.jsonl (+ tiempos.json y, si se pide, el chat de Claude).
+> 
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>\herramientas\artefactos\mesa_de_prompts\uso_informe.py                 # escribe _mesa_local/uso/INFORME_USO.md y muestra el resumen
+>     python ...\uso_informe.py --chat auto                                                 # suma tambien el chat de Claude (herramientas llamadas y tokens) del proyecto
+>     python ...\uso_informe.py --chat C:\ruta\sesion.jsonl                                 # un chat concreto
+> Secciones: resumen, tiempo por fase, orden real de las fases, acciones mas usadas, controles ofrecidos que NO se usaron (candidatos a sobrar), ciclos de correccion por toma,
+> compuertas saltadas, errores, notas de uso (falta / sobra / bug / idea), scripts que ha usado Claude y (con --chat) coste del chat por herramienta.
+> Solo lee; no genera nada ni gasta.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 192 líneas
+
+### `uso_log.py`
+
+> Mesa de prompts - REGISTRO DE USO (para ver que sobra y que falta de la mesa). Escribe una linea JSON por evento en <proyecto>/_mesa_local/uso/uso.jsonl.
+> 
+> Lo alimentan tres fuentes, sin que nadie tenga que hacer nada:
+>   - la pagina (clics, cambios, cambios de fase, errores, controles que se ofrecen, notas de uso) via /api/uso;
+>   - el servidor (cada guardado de tarjeta: que campos cambian y cuanto texto, nunca el texto; errores);
+>   - los scripts de Claude (cada ejecucion: nombre y argumentos).
+> No guarda prompts, notas ni contenido de tarjetas: solo nombres de campos, longitudes y etiquetas de botones. Nada sale del PC y nada se commitea (esta dentro de _mesa_local).
+> 
+> Uso desde un script (ya lo llevan los principales; busca el proyecto subiendo desde la carpeta actual):
+>     import uso_log; uso_log.script(__file__)
+> Uso por terminal (Claude o Anton, para dejar una nota de lo que sobra, falta o no funciona):
+>     python <repo>\herramientas\artefactos\mesa_de_prompts\uso_log.py nota "texto" --tipo falta|sobra|bug|idea|bien [--toma T21]
+> El informe: uso_informe.py.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 67 líneas
 
 ### `validar_specs.py`
 
@@ -517,7 +723,7 @@ Paquetes de terceros: aprobados · Variables de entorno: ELEVENLABS_API_KEY, ELE
 > prompt sin etiquetas @ImageN / <FIRST_FRAME>, palabras que rebajan la emocion, y que cada frase de dialogo del corte aparezca en el prompt.
 > Uso (desde trabajo/videos/<Vxx>/):  python <repo>\herramientas\artefactos\mesa_de_prompts\validar_specs.py
 
-Paquetes de terceros: ninguno · Variables de entorno: ninguna · 72 líneas
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 85 líneas
 
 ### `ver_cambios.py`
 
@@ -539,6 +745,21 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 51 líneas
 
 Paquetes de terceros: ninguno · Variables de entorno: ninguna · 28 líneas
 
+### `ver_toma.py`
+
+> Mesa de prompts - VER UNA TOMA en ~400-600 tokens, sin abrir la tarjeta entera (una tarjeta de video pesa 6-11k tokens por sus resultados, transcripciones y prompts duplicados).
+> 
+> Que hace: lee _mesa_local/items/V_T##.json y muestra solo lo que hace falta para decidir: titulo, rango, ruta, estado del prompt y del clip, referencias (solo nombres),
+> frase original y nuestro dialogo, ficha_ia, preguntas y respuestas, correcciones, consideraciones, riesgos, tamano del prompt_final y su inicio, y el ULTIMO resultado.
+> No muestra los resultados completos, ni transcripciones, ni el prompt entero (para eso: --prompt, o intentos.py T## para el historial).
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>\herramientas\artefactos\mesa_de_prompts\ver_toma.py T10 [T11 ...] [--prompt] [--interpretacion]
+>   --prompt          imprime tambien el prompt_final (o prompt_es) entero.
+>   --interpretacion  imprime la interpretacion antigua (quien/emocion/miradas/manos/camara/inicio/fin) aunque la tarjeta tenga preguntas.
+> Cuando NO usarlo: para el historial de intentos usa intentos.py; para el plano completo del proyecto usa resumen_planos.py. No modifica nada.
+
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 101 líneas
+
 ### `verificar_documentacion.py`
 
 > Mesa de prompts - VERIFICA que la documentacion (docs/*.md) no miente: todo script, ejemplo, nota del anexo y documento que se nombra existe, y no hay claves en la carpeta de docs
@@ -558,6 +779,28 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 61 líneas
 > Sale con codigo 0 si no falta nada OBLIGATORIO. Ver docs/05_INSTALAR_EN_OTRA_PC.md.
 
 Paquetes de terceros: ninguno · Variables de entorno: COMFY_API · 125 líneas
+
+### `visor_gemini.py`
+
+> Mesa de prompts - SEGUNDO VISOR IA de una toma: manda el corte original (con audio) a un modelo de Google (API de Google AI Studio) y guarda su ficha.
+> 
+> Por que existe: el mapa de acciones (un fotograma cada 0,5 s) no basta para entender tomas dificiles (que un beso es insistente y no tierno, que un "estoy cansada" es un
+> rechazo). Un modelo que ve el VIDEO con su audio aporta una segunda lectura independiente, que se compara con la de Claude y con el ojo del director.
+> 
+> Cada toma se analiza en DOS pasadas, con el mismo esquema de ficha:
+>   1) CIEGA: el clip solo (sin guion ni historia). Dice que ve y que oye.
+>   2) CON CONTEXTO: el clip + la historia del proyecto (criterio_proyecto.md) + los dialogos del original y del guion nuestro + lo que pasa en la toma anterior y la siguiente.
+>      Dice que significa: intencion, subtexto, y marca donde la lectura con contexto cambia lo que vio a ciegas.
+> Si las dos difieren, el contexto esta sesgando o la toma es ambigua: eso se le pregunta al director.
+> 
+> Uso (desde trabajo/videos/<Vxx>/, con CLIPS/orig/T##.mp4, mapa_guion_cortes.json y, si existe, _mesa_local/criterio_proyecto.md):
+>     python <repo>\herramientas\artefactos\mesa_de_prompts\visor_gemini.py T01 T02 T03 [--modelo gemini-3.5-flash] [--forzar] [--solo ciega|contexto]
+> Salida: CLIPS/mapa/T##.visor_gemini.json  (ambas pasadas, modelo, tokens usados). No toca la mesa ni genera nada de pago de video.
+> Modelo: --modelo o variable MESA_VISOR_MODELO (por defecto gemini-3.5-flash). La clave GEMINI_API_KEY se lee de .env del repo; nunca se imprime.
+> Coste: se imprimen los tokens de cada llamada; el precio depende del modelo (ver la pagina de precios de AI Studio). Un clip de 6-15 s son unos miles de tokens.
+> …
+
+Paquetes de terceros: uso_log · Variables de entorno: GEMINI_API_KEY, MESA_VISOR_MODELO · 156 líneas
 
 
 ## herramientas/audio
@@ -581,6 +824,17 @@ Paquetes de terceros: ninguno · Variables de entorno: ELEVENLABS_API_KEY · 38 
 
 Paquetes de terceros: numpy, soundfile · Variables de entorno: ninguna · 28 líneas
 
+### `identificar_musica_shazam.py`
+
+> Identifica con Shazam la cancion de un audio (normalmente musica.wav de separar_musica.py).
+> uso: python herramientas/audio/identificar_musica_shazam.py <audio> [--paso=15] [--dur=12]
+> Corta tramos de --dur s cada --paso s, sube cada uno a Shazam (sale audio a un servicio externo) y escribe
+> "segundo | titulo - artista" por tramo. Si todos dan lo mismo, esa es la cancion de la referencia.
+> Requisito: ffmpeg y shazamio (python -m pip install --user shazamio). Pasale la musica ya separada
+> (herramientas/audio/separar_musica.py); con voces encima falla mas.
+
+Paquetes de terceros: shazamio · Variables de entorno: ninguna · 37 líneas
+
 ### `palabras_toma.py`
 
 > Muestra las palabras de un clip con sus tiempos (ElevenLabs STT del qc.py de drama-ad-machine).
@@ -601,6 +855,27 @@ Paquetes de terceros: ninguno · Variables de entorno: ELEVENLABS_API_KEY · 28 
 > Limite: la separacion no es perfecta. Un efecto tonal o una risa pueden quedar en la musica, y las notas percusivas de la musica (bombo, palmas) pueden irse a efectos.
 
 Paquetes de terceros: demucs, librosa, numpy, soundfile, torch · Variables de entorno: ninguna · 49 líneas
+
+### `separar_stems_demucs.py`
+
+> Separa un audio en los 4 stems de demucs (vocals, drums, bass, other) y arma mezclas de «musica» para elegir de oido.
+> uso (desde la raiz del repo, con el python del venv de demucs):
+>   trabajo/_tools/venv_demucs/Scripts/python.exe herramientas/audio/separar_stems_demucs.py <audio_o_video> <carpeta_salida> [--modelo htdemucs_ft] [--prefijo V569]
+> Deja en <carpeta_salida>: <prefijo>_stem_vocals/drums/bass/other.wav, y las mezclas
+>   <prefijo>_musica_A_bass+other.wav            (sin bateria: quita golpes y efectos, pierde la percusion de la propia musica)
+>   <prefijo>_musica_B_bass+other+drums.wav      (con bateria: conserva el ritmo, pero se cuelan efectos secos)
+> La mezcla A suele ser la mas limpia. Sin GPU tambien funciona, mas lento. Pesos de demucs: se bajan solos la primera vez.
+
+Paquetes de terceros: demucs, numpy, soundfile, torch · Variables de entorno: ninguna · 47 líneas
+
+### `sfx_desde_lista.py`
+
+> Genera una pista de SFX con ElevenLabs Sound Generation a partir de una lista (JSON de Gemini: [{t,dur,sfx,screen}] con t='mm:ss.s' del vídeo ORIGINAL)
+> y la coloca en la linea de tiempo del vídeo nuevo: tiempo escalado por duracion_nueva/duracion_original y encajado al corte mas cercano (si esta a <=0,6 s).
+> Uso (desde la raiz del repo): python herramientas/audio/sfx_desde_lista.py lista.json --salida carpeta --orig 93.5 --nuevo 86.52 --cortes cortes.json [--saltar 3,7] [--solo-lista]
+> Salida: carpeta/sfx_##_<t>.mp3 por efecto, carpeta/sfx_mezcla.wav (todo colocado) y carpeta/sfx_tiempos.txt. La clave ELEVENLABS_API_KEY se lee del entorno o de .env.
+
+Paquetes de terceros: ninguno · Variables de entorno: ELEVENLABS_API_KEY · 41 líneas
 
 ### `unir_trozos.py`
 
@@ -889,6 +1164,3541 @@ Paquetes de terceros: ninguno · Variables de entorno: COMFY_API · 76 líneas
 Paquetes de terceros: ninguno · Variables de entorno: ninguna · 31 líneas
 
 
+## herramientas/exr/_libs/numpy
+
+### `__config__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, yaml · Variables de entorno: ninguna · 170 líneas
+
+### `__init__.py`
+
+> NumPy
+> =====
+> 
+> Provides
+>   1. An array object of arbitrary homogeneous items
+>   2. Fast mathematical operations over arrays
+>   3. Linear Algebra, Fourier Transforms, Random Number Generation
+> 
+> How to use the documentation
+> ----------------------------
+> Documentation is available in two forms: docstrings provided
+> with the code, and a loose standing reference guide, available from
+> `the NumPy homepage <https://numpy.org>`_.
+> 
+> We recommend exploring the docstrings using
+> `IPython <https://ipython.org>`_, an advanced Python shell with
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: NPY_PROMOTION_STATE, NUMPY_MADVISE_HUGEPAGE · 939 líneas
+
+### `_array_api_info.py`
+
+> Array API Inspection namespace
+> 
+> This is the namespace for inspection functions as defined by the array API
+> standard. See
+> https://data-apis.org/array-api/latest/API_specification/inspection.html for
+> more details.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 349 líneas
+
+### `_configtool.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 39 líneas
+
+
+## herramientas/exr/_libs/numpy/_core
+
+### `__init__.py`
+
+> Contains the core of NumPy: ndarray, ufuncs, dtypes, etc.
+> 
+> Please note that this module is private.  All functions and objects
+> are available in the main ``numpy`` namespace - use that instead.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 203 líneas
+
+### `_add_newdocs.py`
+
+> This is only meant to add docs to objects defined in C-extension modules.
+> The purpose is to allow easier editing of the docstrings without
+> requiring a re-compile.
+> 
+> NOTE: Many of the methods of ndarray have corresponding functions.
+>       If you update these docstrings, please keep also the ones in
+>       _core/fromnumeric.py, matrixlib/defmatrix.py up-to-date.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 7131 líneas
+
+### `_add_newdocs_scalars.py`
+
+> This file is separate from ``_add_newdocs.py`` so that it can be mocked out by
+> our sphinx ``conf.py`` during doc builds, where we want to avoid showing
+> platform-dependent information.
+
+Paquetes de terceros: numpy · Variables de entorno: PROCESSOR_ARCHITECTURE, PROCESSOR_ARCHITEW6432 · 381 líneas
+
+### `_asarray.py`
+
+> Functions in the ``as*array`` family that promote array-likes into arrays.
+> 
+> `require` fits this category despite its name not matching this pattern.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 130 líneas
+
+### `_dtype.py`
+
+> A place for code to be called from the implementation of np.dtype
+> 
+> String handling is much easier to do correctly in python.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 366 líneas
+
+### `_dtype_ctypes.py`
+
+> Conversion from ctypes to dtype.
+> 
+> In an ideal world, we could achieve this through the PEP3118 buffer protocol,
+> something like::
+> 
+>     def dtype_from_ctypes_type(t):
+>         # needed to ensure that the shape of `t` is within memoryview.format
+>         class DummyStruct(ctypes.Structure):
+>             _fields_ = [('a', t)]
+> 
+>         # empty to avoid memory allocation
+>         ctype_0 = (DummyStruct * 0)()
+>         mv = memoryview(ctype_0)
+> 
+>         # convert the struct, and slice back out the field
+>         return _dtype_from_pep3118(mv.format)['a']
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 120 líneas
+
+### `_exceptions.py`
+
+> Various richly-typed exceptions, that also help us deal with string formatting
+> in python where it's easier.
+> 
+> By putting the formatting in `__str__`, we also avoid paying the cost for
+> users who silence the exceptions.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 162 líneas
+
+### `_internal.py`
+
+> A place for internal code
+> 
+> Some things are more easily handled Python.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 964 líneas
+
+### `_methods.py`
+
+> Array methods which are called by both the C-code for the method
+> and the Python code for the NumPy-namespace function
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 252 líneas
+
+### `_string_helpers.py`
+
+> String-handling utilities to avoid locale-dependence.
+> 
+> Used primarily to generate type name aliases.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 100 líneas
+
+### `_type_aliases.py`
+
+> Due to compatibility, numpy has a very large number of different naming
+> conventions for the scalar types (those subclassing from `numpy.generic`).
+> This file produces a convoluted set of dictionaries mapping names to types,
+> and sometimes other mappings too.
+> 
+> .. data:: allTypes
+>     A dictionary of names to types that will be exposed as attributes through
+>     ``np._core.numerictypes.*``
+> 
+> .. data:: sctypeDict
+>     Similar to `allTypes`, but maps a broader set of aliases to their types.
+> 
+> .. data:: sctypes
+>     A dictionary keyed by a "type group" string, providing a list of types
+>     under that group.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 130 líneas
+
+### `_ufunc_config.py`
+
+> Functions for changing global ufunc configuration
+> 
+> This provides helpers which wrap `_get_extobj_dict` and `_make_extobj`, and
+> `_extobj_contextvar` from umath.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 515 líneas
+
+### `arrayprint.py`
+
+> Array printing function
+> 
+> $Id: arrayprint.py,v 1.9 2005/09/13 13:58:44 teoliphant Exp $
+
+Paquetes de terceros: _dummy_thread, numpy · Variables de entorno: ninguna · 1788 líneas
+
+### `cversions.py`
+
+> Simple script to compute the api hash of the current API.
+> 
+> The API has is defined by numpy_api_order and ufunc_api_order.
+
+Paquetes de terceros: code_generators · Variables de entorno: ninguna · 13 líneas
+
+### `defchararray.py`
+
+> This module contains a set of functions for vectorized string
+> operations and methods.
+> 
+> .. note::
+>    The `chararray` class exists for backwards compatibility with
+>    Numarray, it is not recommended for new development. Starting from numpy
+>    1.4, if one needs arrays of strings, it is recommended to use arrays of
+>    `dtype` `object_`, `bytes_` or `str_`, and use the free functions
+>    in the `numpy.char` module for fast vectorized string operations.
+> 
+> Some methods will only be available if the corresponding string method is
+> available in your version of Python.
+> 
+> The preferred alias for `defchararray` is `numpy.char`.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1429 líneas
+
+### `einsumfunc.py`
+
+> Implementation of optimized einsum.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1647 líneas
+
+### `fromnumeric.py`
+
+> Module containing non-deprecated functions borrowed from Numeric.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 4271 líneas
+
+### `function_base.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 547 líneas
+
+### `getlimits.py`
+
+> Machine limits for Float32 and Float64 and (long double) if available...
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 455 líneas
+
+### `memmap.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 362 líneas
+
+### `multiarray.py`
+
+> Create the numpy._core.multiarray namespace for backward compatibility.
+> In v1.16 the multiarray and umath c-extension modules were merged into
+> a single _multiarray_umath extension module. So we replicate the old
+> namespace by importing from the extension module.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 1743 líneas
+
+### `numeric.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 2707 líneas
+
+### `numerictypes.py`
+
+> numerictypes: Define the numeric type objects
+> 
+> This module is designed so "from numerictypes import \*" is safe.
+> Exported symbols include:
+> 
+>   Dictionary with all registered number types (including aliases):
+>     sctypeDict
+> 
+>   Type objects (not all will be available, depends on platform):
+>       see variable sctypes for which ones you have
+> 
+>     Bit-width names
+> 
+>     int8 int16 int32 int64
+>     uint8 uint16 uint32 uint64
+>     float16 float32 float64 float96 float128
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 576 líneas
+
+### `overrides.py`
+
+> Implementation of __array_function__ overrides from NEP-18.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 188 líneas
+
+### `printoptions.py`
+
+> Stores and defines the low-level format_options context variable.
+> 
+> This is defined in its own file outside of the arrayprint module
+> so we can import it from C while initializing the multiarray
+> C module during import without introducing circular dependencies.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 32 líneas
+
+### `records.py`
+
+> This module contains a set of functions for record arrays.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1101 líneas
+
+### `shape_base.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 996 líneas
+
+### `strings.py`
+
+> This module contains a set of functions for vectorized string
+> operations.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1813 líneas
+
+
+## herramientas/exr/_libs/numpy/_core/tests
+
+### `_locales.py`
+
+> Provide class for testing in French locale
+
+Paquetes de terceros: pytest · Variables de entorno: ninguna · 72 líneas
+
+### `_natype.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 144 líneas
+
+
+## herramientas/exr/_libs/numpy/_core/tests/examples/cython
+
+### `setup.py`
+
+> Provide python-space access to the functions exposed in numpy/__init__.pxd
+> for testing.
+
+Paquetes de terceros: Cython, distutils, numpy, setuptools · Variables de entorno: ninguna · 39 líneas
+
+
+## herramientas/exr/_libs/numpy/_core/tests/examples/limited_api
+
+### `setup.py`
+
+> Build an example package using the limited Python C API.
+
+Paquetes de terceros: numpy, setuptools · Variables de entorno: ninguna · 24 líneas
+
+
+## herramientas/exr/_libs/numpy/_core/tests
+
+### `test__exceptions.py`
+
+> Tests of the ._exceptions module. Primarily for exercising the __str__ methods.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 90 líneas
+
+### `test_abc.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 54 líneas
+
+### `test_api.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 668 líneas
+
+### `test_argparse.py`
+
+> Tests for the private NumPy argument parsing functionality.
+> They mainly exists to ensure good test coverage without having to try the
+> weirder cases on actual numpy functions but test them in one place.
+> 
+> The test function is defined in C to be equivalent to (errors may not always
+> match exactly, and could be adjusted):
+> 
+>     def func(arg1, /, arg2, *, arg3):
+>         i = integer(arg1)  # reproducing the 'i' parsing in Python.
+>         return None
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 90 líneas
+
+### `test_array_api_info.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 113 líneas
+
+### `test_array_coercion.py`
+
+> Tests for array coercion, mainly through testing `np.array` results directly.
+> Note that other such tests exist, e.g., in `test_api.py` and many corner-cases
+> are tested (sometimes indirectly) elsewhere.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 943 líneas
+
+### `test_array_interface.py`
+
+> (sin docstring)
+
+Paquetes de terceros: array_interface_testing, numpy, pytest · Variables de entorno: ninguna · 222 líneas
+
+### `test_arraymethod.py`
+
+> This file tests the generic aspects of ArrayMethod.  At the time of writing
+> this is private API, but when added, public API may be added here.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 85 líneas
+
+### `test_arrayobject.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 198 líneas
+
+### `test_arrayprint.py`
+
+> (sin docstring)
+
+Paquetes de terceros: hypothesis, numpy, pytest · Variables de entorno: ninguna · 1363 líneas
+
+### `test_casting_floatingpoint_errors.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 154 líneas
+
+### `test_casting_unittests.py`
+
+> The tests exercise the casting machinery in a more low-level manner.
+> The reason is mostly to test a new implementation of the casting machinery.
+> 
+> Unlike most tests in NumPy, these are closer to unit-tests rather
+> than integration tests.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 970 líneas
+
+### `test_conversion_utils.py`
+
+> Tests for numpy/_core/src/multiarray/conversion_utils.c
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 209 líneas
+
+### `test_cpu_dispatcher.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 48 líneas
+
+### `test_cpu_features.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 533 líneas
+
+### `test_custom_dtypes.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 511 líneas
+
+### `test_cython.py`
+
+> (sin docstring)
+
+Paquetes de terceros: Cython, checks, cython, numpy, pytest · Variables de entorno: ninguna · 406 líneas
+
+### `test_datetime.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 3237 líneas
+
+### `test_defchararray.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 879 líneas
+
+### `test_deprecations.py`
+
+> Tests related to deprecation warnings. Also a convenient place
+> to document how deprecations should eventually be turned into errors.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 511 líneas
+
+### `test_dlpack.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 262 líneas
+
+### `test_dtype.py`
+
+> (sin docstring)
+
+Paquetes de terceros: hypothesis, numpy, pytest · Variables de entorno: ninguna · 2157 líneas
+
+### `test_einsum.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 1368 líneas
+
+### `test_errstate.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 148 líneas
+
+### `test_extint128.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 217 líneas
+
+### `test_finfo.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 86 líneas
+
+### `test_function_base.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 502 líneas
+
+### `test_getlimits.py`
+
+> Test functions for limits module.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 210 líneas
+
+### `test_half.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 589 líneas
+
+### `test_hashtable.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 156 líneas
+
+### `test_indexerrors.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 122 líneas
+
+### `test_indexing.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 1717 líneas
+
+### `test_item_selection.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 178 líneas
+
+### `test_limited_api.py`
+
+> (sin docstring)
+
+Paquetes de terceros: Cython, cython, limited_api_opaque, numpy, pytest · Variables de entorno: ninguna · 261 líneas
+
+### `test_longdouble.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 370 líneas
+
+### `test_mem_overlap.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 933 líneas
+
+### `test_mem_policy.py`
+
+> (sin docstring)
+
+Paquetes de terceros: mem_policy, numpy, pytest · Variables de entorno: NUMPY_WARN_IF_NO_MEM_POLICY · 448 líneas
+
+### `test_memmap.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 286 líneas
+
+### `test_multiarray.py`
+
+> (sin docstring)
+
+Paquetes de terceros: _testbuffer, numpy, pytest · Variables de entorno: ninguna · 11663 líneas
+
+### `test_multiprocessing.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 55 líneas
+
+### `test_multithreading.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 750 líneas
+
+### `test_nditer.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 3704 líneas
+
+### `test_nep50_promotions.py`
+
+> This file adds basic tests to test the NEP 50 style promotion compatibility
+> mode.  Most of these test are likely to be simply deleted again once NEP 50
+> is adopted in the main test suite.  A few may be moved elsewhere.
+
+Paquetes de terceros: hypothesis, numpy, pytest · Variables de entorno: ninguna · 287 líneas
+
+### `test_numeric.py`
+
+> (sin docstring)
+
+Paquetes de terceros: hypothesis, numpy, pytest · Variables de entorno: ninguna · 4278 líneas
+
+### `test_numerictypes.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 640 líneas
+
+### `test_overrides.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 800 líneas
+
+### `test_print.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 202 líneas
+
+### `test_protocols.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 46 líneas
+
+### `test_records.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 609 líneas
+
+### `test_regression.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 2672 líneas
+
+### `test_scalar_ctors.py`
+
+> Test the scalar constructors, which also do type-coercion
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 203 líneas
+
+### `test_scalar_methods.py`
+
+> Test the scalar constructors, which also do type-coercion
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 365 líneas
+
+### `test_scalarbuffer.py`
+
+> Test scalar buffer interface adheres to PEP 3118
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 154 líneas
+
+### `test_scalarinherit.py`
+
+> Test printing of scalar types.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 105 líneas
+
+### `test_scalarmath.py`
+
+> (sin docstring)
+
+Paquetes de terceros: hypothesis, numpy, pytest · Variables de entorno: ninguna · 1167 líneas
+
+### `test_scalarprint.py`
+
+> Test printing of scalar types.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 403 líneas
+
+### `test_shape_base.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 904 líneas
+
+### `test_simd.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 1345 líneas
+
+### `test_simd_module.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 105 líneas
+
+### `test_stringdtype.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 3000 líneas
+
+### `test_strings.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 1556 líneas
+
+### `test_ufunc.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 3515 líneas
+
+### `test_umath.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 5242 líneas
+
+### `test_umath_accuracy.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 92 líneas
+
+### `test_umath_complex.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 645 líneas
+
+### `test_unicode.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 369 líneas
+
+
+## herramientas/exr/_libs/numpy/_core
+
+### `umath.py`
+
+> Create the numpy._core.umath namespace for backward compatibility. In v1.16
+> the multiarray and umath c-extension modules were merged into a single
+> _multiarray_umath extension module. So we replicate the old namespace
+> by importing from the extension module.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 59 líneas
+
+
+## herramientas/exr/_libs/numpy
+
+### `_distributor_init.py`
+
+> Distributor init file
+> 
+> Distributors: you can add custom code here to support particular distributions
+> of numpy.
+> 
+> For example, this is a good place to put any BLAS/LAPACK initialization code.
+> 
+> The numpy standard source distribution will not put code in this file, so you
+> can safely replace this file with your own version.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 15 líneas
+
+### `_expired_attrs_2_0.py`
+
+> Dict of expired attributes that are discontinued since 2.0 release.
+> Each item is associated with a migration note.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 78 líneas
+
+### `_globals.py`
+
+> Module defining global singleton classes.
+> 
+> This module raises a RuntimeError if an attempt to reload it is made. In that
+> way the identities of the classes defined here are fixed and will remain so
+> even if numpy itself is reloaded. In particular, a function like the following
+> will still work correctly after numpy is reloaded::
+> 
+>     def foo(arg=np._NoValue):
+>         if arg is np._NoValue:
+>             ...
+> 
+> That was not the case when the singleton classes were defined in the numpy
+> ``__init__.py`` file. See gh-7844 for a discussion of the reload problem that
+> motivated this module.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 121 líneas
+
+
+## herramientas/exr/_libs/numpy/_pyinstaller
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 0 líneas
+
+### `hook-numpy.py`
+
+> This hook should collect all binary files and any hidden modules that numpy
+> needs.
+> 
+> Our (some-what inadequate) docs for writing PyInstaller hooks are kept here:
+> https://pyinstaller.readthedocs.io/en/stable/hooks.html
+
+Paquetes de terceros: PyInstaller · Variables de entorno: ninguna · 35 líneas
+
+
+## herramientas/exr/_libs/numpy/_pyinstaller/tests
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 16 líneas
+
+### `pyinstaller-smoke.py`
+
+> A crude *bit of everything* smoke test to verify PyInstaller compatibility.
+> 
+> PyInstaller typically goes wrong by forgetting to package modules, extension
+> modules or shared libraries. This script should aim to touch as many of those
+> as possible in an attempt to trip a ModuleNotFoundError or a DLL load failure
+> due to an uncollected resource. Missing resources are unlikely to lead to
+> arithmetic errors so there's generally no need to verify any calculation's
+> output - merely that it made it to the end OK. This script should not
+> explicitly import any of numpy's submodules as that gives PyInstaller undue
+> hints that those submodules exist and should be collected (accessing implicitly
+> loaded submodules is OK).
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 32 líneas
+
+### `test_pyinstaller.py`
+
+> (sin docstring)
+
+Paquetes de terceros: pytest · Variables de entorno: ninguna · 35 líneas
+
+
+## herramientas/exr/_libs/numpy
+
+### `_pytesttester.py`
+
+> Pytest test running.
+> 
+> This module implements the ``test()`` function for NumPy modules. The usual
+> boiler plate for doing that is to put the following in the module
+> ``__init__.py`` file::
+> 
+>     from numpy._pytesttester import PytestTester
+>     test = PytestTester(__name__)
+>     del PytestTester
+> 
+> 
+> Warnings filtering and other runtime settings should be dealt with in the
+> ``pytest.ini`` file in the numpy repo root. The behavior of the test depends on
+> whether or not that file is found as follows:
+> 
+> * ``pytest.ini`` is present (develop mode)
+> …
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 186 líneas
+
+
+## herramientas/exr/_libs/numpy/_typing
+
+### `__init__.py`
+
+> Private counterpart of ``numpy.typing``.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 147 líneas
+
+### `_add_docstring.py`
+
+> A module for creating docstrings for sphinx ``data`` domains.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 153 líneas
+
+### `_array_like.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 92 líneas
+
+### `_char_codes.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 156 líneas
+
+### `_dtype_like.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 108 líneas
+
+### `_extended_precision.py`
+
+> A module with platform-specific extended precision
+> `numpy.number` subclasses.
+> 
+> The subclasses are defined here (instead of ``__init__.pyi``) such
+> that they can be imported conditionally via the numpy's mypy plugin.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 15 líneas
+
+### `_nbit.py`
+
+> A module with the precisions of platform-specific `~numpy.number`s.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 17 líneas
+
+### `_nbit_base.py`
+
+> A module with the precisions of generic `~numpy.number` types.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 93 líneas
+
+### `_nested_sequence.py`
+
+> A module containing the `_NestedSequence` protocol.
+
+Paquetes de terceros: typing_extensions · Variables de entorno: ninguna · 85 líneas
+
+### `_scalars.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 20 líneas
+
+### `_shape.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 8 líneas
+
+### `_ufunc.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 7 líneas
+
+
+## herramientas/exr/_libs/numpy/_utils
+
+### `__init__.py`
+
+> This is a module for defining private helpers which do not depend on the
+> rest of NumPy.
+> 
+> Everything in here must be self-contained so that it can be
+> imported anywhere else without creating circular imports.
+> If a utility requires the import of NumPy, it probably belongs
+> in ``numpy._core``.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 95 líneas
+
+### `_conversions.py`
+
+> A set of methods retained from np.compat module that
+> are still used across codebase.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 18 líneas
+
+### `_inspect.py`
+
+> Subset of inspect module from upstream python
+> 
+> We use this instead of upstream because upstream inspect is slow to import, and
+> significantly contributes to numpy import times. Importing this copy has almost
+> no overhead.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 192 líneas
+
+### `_pep440.py`
+
+> Utility to compare pep440 compatible version strings.
+> 
+> The LooseVersion and StrictVersion classes that distutils provides don't
+> work; they don't recognize anything like alpha/beta/rc/dev versions.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 486 líneas
+
+
+## herramientas/exr/_libs/numpy/char
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 31 líneas
+
+
+## herramientas/exr/_libs/numpy
+
+### `conftest.py`
+
+> Pytest configuration and fixtures for the Numpy test suite.
+
+Paquetes de terceros: hypothesis, numpy, pytest, pytest_run_parallel, scipy_doctest · Variables de entorno: NPY_AVAILABLE_MEM, NUMPY_EXPERIMENTAL_DTYPE_API · 249 líneas
+
+
+## herramientas/exr/_libs/numpy/core
+
+### `__init__.py`
+
+> The `numpy.core` submodule exists solely for backward compatibility
+> purposes. The original `core` was renamed to `_core` and made private.
+> `numpy.core` will be removed in the future.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 33 líneas
+
+### `_dtype.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 10 líneas
+
+### `_dtype_ctypes.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 10 líneas
+
+### `_internal.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 27 líneas
+
+### `_multiarray_umath.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 57 líneas
+
+### `_utils.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 21 líneas
+
+### `arrayprint.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 10 líneas
+
+### `defchararray.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 10 líneas
+
+### `einsumfunc.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 10 líneas
+
+### `fromnumeric.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 10 líneas
+
+### `function_base.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 10 líneas
+
+### `getlimits.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 10 líneas
+
+### `multiarray.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 25 líneas
+
+### `numeric.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 12 líneas
+
+### `numerictypes.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 10 líneas
+
+### `overrides.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 10 líneas
+
+### `records.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 10 líneas
+
+### `shape_base.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 10 líneas
+
+### `umath.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 10 líneas
+
+
+## herramientas/exr/_libs/numpy/ctypeslib
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 13 líneas
+
+### `_ctypeslib.py`
+
+> ============================
+> ``ctypes`` Utility Functions
+> ============================
+> 
+> See Also
+> --------
+> load_library : Load a C library.
+> ndpointer : Array restype/argtype with verification.
+> as_ctypes : Create a ctypes array from an ndarray.
+> as_array : Create an ndarray from a ctypes array.
+> 
+> References
+> ----------
+> .. [1] "SciPy Cookbook: ctypes", https://scipy-cookbook.readthedocs.io/items/Ctypes.html
+> 
+> Examples
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 603 líneas
+
+
+## herramientas/exr/_libs/numpy/doc
+
+### `ufuncs.py`
+
+> ===================
+> Universal Functions
+> ===================
+> 
+> Ufuncs are, generally speaking, mathematical functions or operations that are
+> applied element-by-element to the contents of an array. That is, the result
+> in each output array element only depends on the value in the corresponding
+> input array (or arrays) and on no other array elements. NumPy comes with a
+> large suite of ufuncs, and scipy extends that suite substantially. The simplest
+> example is the addition operator: ::
+> 
+>  >>> np.array([0,2,3,4]) + np.array([1,1,-1,2])
+>  array([1, 3, 2, 6])
+> 
+> The ufunc module lists all the available ufuncs in numpy. Documentation on
+> the specific ufuncs may be found in those modules. This documentation is
+> …
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 138 líneas
+
+
+## herramientas/exr/_libs/numpy
+
+### `dtypes.py`
+
+> This module is home to specific dtypes related functionality and their classes.
+> For more general information about dtypes, also see `numpy.dtype` and
+> :ref:`arrays.dtypes`.
+> 
+> Similar to the builtin ``types`` module, this submodule defines types (classes)
+> that are not widely used directly.
+> 
+> .. versionadded:: NumPy 1.25
+> 
+>     The dtypes module is new in NumPy 1.25.  Previously DType classes were
+>     only accessible indirectly.
+> 
+> 
+> DType classes
+> -------------
+> 
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 86 líneas
+
+### `exceptions.py`
+
+> Exceptions and Warnings
+> =======================
+> 
+> General exceptions used by NumPy.  Note that some exceptions may be module
+> specific, such as linear algebra errors.
+> 
+> .. versionadded:: NumPy 1.25
+> 
+>     The exceptions module is new in NumPy 1.25.
+> 
+> .. currentmodule:: numpy.exceptions
+> 
+> Warnings
+> --------
+> .. autosummary::
+>    :toctree: generated/
+> …
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 246 líneas
+
+
+## herramientas/exr/_libs/numpy/f2py
+
+### `__init__.py`
+
+> Fortran to Python Interface Generator.
+> 
+> Copyright 1999 -- 2011 Pearu Peterson all rights reserved.
+> Copyright 2011 -- present NumPy Developers.
+> Permission to use, modify, and distribute this software is given under the terms
+> of the NumPy License.
+> 
+> NO WARRANTY IS EXPRESSED OR IMPLIED.  USE AT YOUR OWN RISK.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 80 líneas
+
+### `__main__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 5 líneas
+
+### `__version__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1 líneas
+
+
+## herramientas/exr/_libs/numpy/f2py/_backends
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 6 líneas
+
+### `_backend.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 44 líneas
+
+### `_meson.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 244 líneas
+
+
+## herramientas/exr/_libs/numpy/f2py
+
+### `_isocbind.py`
+
+> ISO_C_BINDING maps for f2py2e.
+> Only required declarations/macros/functions will be used.
+> 
+> Copyright 1999 -- 2011 Pearu Peterson all rights reserved.
+> Copyright 2011 -- present NumPy Developers.
+> Permission to use, modify, and distribute this software is given under the
+> terms of the NumPy License.
+> 
+> NO WARRANTY IS EXPRESSED OR IMPLIED.  USE AT YOUR OWN RISK.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 62 líneas
+
+### `_src_pyf.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 247 líneas
+
+### `auxfuncs.py`
+
+> Auxiliary functions for f2py2e.
+> 
+> Copyright 1999 -- 2011 Pearu Peterson all rights reserved.
+> Copyright 2011 -- present NumPy Developers.
+> Permission to use, modify, and distribute this software is given under the
+> terms of the NumPy (BSD style) LICENSE.
+> 
+> NO WARRANTY IS EXPRESSED OR IMPLIED.  USE AT YOUR OWN RISK.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 1005 líneas
+
+### `capi_maps.py`
+
+> Copyright 1999 -- 2011 Pearu Peterson all rights reserved.
+> Copyright 2011 -- present NumPy Developers.
+> Permission to use, modify, and distribute this software is given under the
+> terms of the NumPy License.
+> 
+> NO WARRANTY IS EXPRESSED OR IMPLIED.  USE AT YOUR OWN RISK.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 811 líneas
+
+### `cb_rules.py`
+
+> Build call-back mechanism for f2py2e.
+> 
+> Copyright 1999 -- 2011 Pearu Peterson all rights reserved.
+> Copyright 2011 -- present NumPy Developers.
+> Permission to use, modify, and distribute this software is given under the
+> terms of the NumPy License.
+> 
+> NO WARRANTY IS EXPRESSED OR IMPLIED.  USE AT YOUR OWN RISK.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 649 líneas
+
+### `cfuncs.py`
+
+> C declarations, CPP macros, and C functions for f2py2e.
+> Only required declarations/macros/functions will be used.
+> 
+> Copyright 1999 -- 2011 Pearu Peterson all rights reserved.
+> Copyright 2011 -- present NumPy Developers.
+> Permission to use, modify, and distribute this software is given under the
+> terms of the NumPy License.
+> 
+> NO WARRANTY IS EXPRESSED OR IMPLIED.  USE AT YOUR OWN RISK.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 1579 líneas
+
+### `common_rules.py`
+
+> Build common block mechanism for f2py2e.
+> 
+> Copyright 1999 -- 2011 Pearu Peterson all rights reserved.
+> Copyright 2011 -- present NumPy Developers.
+> Permission to use, modify, and distribute this software is given under the
+> terms of the NumPy License
+> 
+> NO WARRANTY IS EXPRESSED OR IMPLIED.  USE AT YOUR OWN RISK.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 145 líneas
+
+### `crackfortran.py`
+
+> crackfortran --- read fortran (77,90) code and extract declaration information.
+> 
+> Copyright 1999 -- 2011 Pearu Peterson all rights reserved.
+> Copyright 2011 -- present NumPy Developers.
+> Permission to use, modify, and distribute this software is given under the
+> terms of the NumPy License.
+> 
+> NO WARRANTY IS EXPRESSED OR IMPLIED.  USE AT YOUR OWN RISK.
+> 
+> 
+> Usage of crackfortran:
+> ======================
+> Command line keys: -quiet,-verbose,-fix,-f77,-f90,-show,-h <pyffilename>
+>                    -m <module name for f77 routines>,--ignore-contains
+> Functions: crackfortran, crack2fortran
+> The following Fortran statements/constructions are supported
+> …
+
+Paquetes de terceros: charset_normalizer · Variables de entorno: ninguna · 3727 líneas
+
+### `diagnose.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 57 líneas
+
+### `f2py2e.py`
+
+> f2py2e - Fortran to Python C/API generator. 2nd Edition.
+>          See __usage__ below.
+> 
+> Copyright 1999 -- 2011 Pearu Peterson all rights reserved.
+> Copyright 2011 -- present NumPy Developers.
+> Permission to use, modify, and distribute this software is given under the
+> terms of the NumPy License.
+> 
+> NO WARRANTY IS EXPRESSED OR IMPLIED.  USE AT YOUR OWN RISK.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 755 líneas
+
+### `f90mod_rules.py`
+
+> Build F90 module support for f2py2e.
+> 
+> Copyright 1999 -- 2011 Pearu Peterson all rights reserved.
+> Copyright 2011 -- present NumPy Developers.
+> Permission to use, modify, and distribute this software is given under the
+> terms of the NumPy License.
+> 
+> NO WARRANTY IS EXPRESSED OR IMPLIED.  USE AT YOUR OWN RISK.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 281 líneas
+
+### `func2subr.py`
+
+> Rules for building C/API module with f2py2e.
+> 
+> Copyright 1999 -- 2011 Pearu Peterson all rights reserved.
+> Copyright 2011 -- present NumPy Developers.
+> Permission to use, modify, and distribute this software is given under the
+> terms of the NumPy License.
+> 
+> NO WARRANTY IS EXPRESSED OR IMPLIED.  USE AT YOUR OWN RISK.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 329 líneas
+
+### `rules.py`
+
+> Rules for building C/API module with f2py2e.
+> 
+> Here is a skeleton of a new wrapper function (13Dec2001):
+> 
+> wrapper_function(args)
+>   declarations
+>   get_python_arguments, say, `a' and `b'
+> 
+>   get_a_from_python
+>   if (successful) {
+> 
+>     get_b_from_python
+>     if (successful) {
+> 
+>       callfortran
+>       if (successful) {
+> …
+
+Paquetes de terceros: ninguno · Variables de entorno: SOURCE_DATE_EPOCH · 1641 líneas
+
+### `symbolic.py`
+
+> Fortran/C symbolic expressions
+> 
+> References:
+> - J3/21-007: Draft Fortran 202x. https://j3-fortran.org/doc/year/21/21-007.pdf
+> 
+> Copyright 1999 -- 2011 Pearu Peterson all rights reserved.
+> Copyright 2011 -- present NumPy Developers.
+> Permission to use, modify, and distribute this software is given under the
+> terms of the NumPy License.
+> 
+> NO WARRANTY IS EXPRESSED OR IMPLIED.  USE AT YOUR OWN RISK.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 1518 líneas
+
+
+## herramientas/exr/_libs/numpy/f2py/tests
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 16 líneas
+
+### `test_abstract_interface.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 26 líneas
+
+### `test_array_from_pyobj.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 732 líneas
+
+### `test_assumed_shape.py`
+
+> (sin docstring)
+
+Paquetes de terceros: pytest · Variables de entorno: ninguna · 52 líneas
+
+### `test_block_docstring.py`
+
+> (sin docstring)
+
+Paquetes de terceros: pytest · Variables de entorno: ninguna · 16 líneas
+
+### `test_callback.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 262 líneas
+
+### `test_capi_maps.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 10 líneas
+
+### `test_character.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 644 líneas
+
+### `test_common.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 24 líneas
+
+### `test_crackfortran.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 427 líneas
+
+### `test_data.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 74 líneas
+
+### `test_docs.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 66 líneas
+
+### `test_f2cmap.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 20 líneas
+
+### `test_f2py2e.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 1006 líneas
+
+### `test_inplace.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 49 líneas
+
+### `test_isoc.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 56 líneas
+
+### `test_kind.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 53 líneas
+
+### `test_mixed.py`
+
+> (sin docstring)
+
+Paquetes de terceros: pytest · Variables de entorno: ninguna · 31 líneas
+
+### `test_modules.py`
+
+> (sin docstring)
+
+Paquetes de terceros: pytest · Variables de entorno: ninguna · 87 líneas
+
+### `test_parameter.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 121 líneas
+
+### `test_pyf_src.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 43 líneas
+
+### `test_quoted_character.py`
+
+> See https://github.com/numpy/numpy/pull/10676.
+
+Paquetes de terceros: pytest · Variables de entorno: ninguna · 19 líneas
+
+### `test_regression.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 202 líneas
+
+### `test_return_character.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 48 líneas
+
+### `test_return_complex.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 67 líneas
+
+### `test_return_integer.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 55 líneas
+
+### `test_return_logical.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 66 líneas
+
+### `test_return_real.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 109 líneas
+
+### `test_routines.py`
+
+> (sin docstring)
+
+Paquetes de terceros: pytest · Variables de entorno: ninguna · 29 líneas
+
+### `test_semicolon_split.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 76 líneas
+
+### `test_size.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 42 líneas
+
+### `test_string.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 102 líneas
+
+### `test_symbolic.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 501 líneas
+
+### `test_value_attrspec.py`
+
+> (sin docstring)
+
+Paquetes de terceros: pytest · Variables de entorno: ninguna · 15 líneas
+
+### `util.py`
+
+> Utility functions for
+> 
+> - building and importing modules on test time, using a temporary location
+> - detecting if compilers are present
+> - determining paths to tests
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 442 líneas
+
+
+## herramientas/exr/_libs/numpy/f2py
+
+### `use_rules.py`
+
+> Build 'use others module data' mechanism for f2py2e.
+> 
+> Copyright 1999 -- 2011 Pearu Peterson all rights reserved.
+> Copyright 2011 -- present NumPy Developers.
+> Permission to use, modify, and distribute this software is given under the
+> terms of the NumPy License.
+> 
+> NO WARRANTY IS EXPRESSED OR IMPLIED.  USE AT YOUR OWN RISK.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 100 líneas
+
+
+## herramientas/exr/_libs/numpy/fft
+
+### `__init__.py`
+
+> Discrete Fourier Transform
+> ==========================
+> 
+> .. currentmodule:: numpy.fft
+> 
+> The SciPy module `scipy.fft` is a more comprehensive superset
+> of `numpy.fft`, which includes only a basic set of routines.
+> 
+> Standard FFTs
+> -------------
+> 
+> .. autosummary::
+>    :toctree: generated/
+> 
+>    fft       Discrete Fourier transform.
+>    ifft      Inverse discrete Fourier transform.
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 213 líneas
+
+### `_helper.py`
+
+> Discrete Fourier Transforms - _helper.py
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 235 líneas
+
+### `_pocketfft.py`
+
+> Discrete Fourier Transforms
+> 
+> Routines in this module:
+> 
+> fft(a, n=None, axis=-1, norm="backward")
+> ifft(a, n=None, axis=-1, norm="backward")
+> rfft(a, n=None, axis=-1, norm="backward")
+> irfft(a, n=None, axis=-1, norm="backward")
+> hfft(a, n=None, axis=-1, norm="backward")
+> ihfft(a, n=None, axis=-1, norm="backward")
+> fftn(a, s=None, axes=None, norm="backward")
+> ifftn(a, s=None, axes=None, norm="backward")
+> rfftn(a, s=None, axes=None, norm="backward")
+> irfftn(a, s=None, axes=None, norm="backward")
+> fft2(a, s=None, axes=(-2,-1), norm="backward")
+> ifft2(a, s=None, axes=(-2, -1), norm="backward")
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1693 líneas
+
+
+## herramientas/exr/_libs/numpy/fft/tests
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 0 líneas
+
+### `test_helper.py`
+
+> Test functions for fftpack.helper module
+> 
+> Copied from fftpack.helper by Pearu Peterson, October 2005
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 167 líneas
+
+### `test_pocketfft.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 609 líneas
+
+
+## herramientas/exr/_libs/numpy/lib
+
+### `__init__.py`
+
+> ``numpy.lib`` is mostly a space for implementing functions that don't
+> belong in core or in another NumPy submodule with a clear purpose
+> (e.g. ``random``, ``fft``, ``linalg``, ``ma``).
+> 
+> ``numpy.lib``'s private submodules contain basic functions that are used by
+> other public modules and are useful to have in the main name-space.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 90 líneas
+
+### `_array_utils_impl.py`
+
+> Miscellaneous utils.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 62 líneas
+
+### `_arraypad_impl.py`
+
+> The arraypad module contains a group of functions to pad values onto the edges
+> of an n-dimensional array.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 926 líneas
+
+### `_arraysetops_impl.py`
+
+> Set operations for arrays based on sorting.
+> 
+> Notes
+> -----
+> 
+> For floating point arrays, inaccurate results may appear due to usual round-off
+> and floating point comparison issues.
+> 
+> Speed could be gained in some operations by an implementation of
+> `numpy.sort`, that can provide directly the permutation vectors, thus avoiding
+> calls to `numpy.argsort`.
+> 
+> Original author: Robert Cimrman
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1158 líneas
+
+### `_arrayterator_impl.py`
+
+> A buffered iterator for big arrays.
+> 
+> This module solves the problem of iterating over a big file-based array
+> without having to read it into memory. The `Arrayterator` class wraps
+> an array object, and when iterated it will return sub-arrays with at most
+> a user-specified number of elements.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 224 líneas
+
+### `_datasource.py`
+
+> A file interface for handling local and remote data files.
+> 
+> The goal of datasource is to abstract some of the file system operations
+> when dealing with data files so the researcher doesn't have to know all the
+> low-level details.  Through datasource, a researcher can obtain and use a
+> file with one function call, regardless of location of the file.
+> 
+> DataSource is meant to augment standard python libraries, not replace them.
+> It should work seamlessly with standard file IO operations and the os
+> module.
+> 
+> DataSource files can originate locally or remotely:
+> 
+> - local files : '/home/guido/src/local/data.txt'
+> - URLs (http, ftp, ...) : 'http://www.scipy.org/not/real/data.txt'
+> 
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 700 líneas
+
+### `_format_impl.py`
+
+> Binary serialization
+> 
+> NPY format
+> ==========
+> 
+> A simple format for saving numpy arrays to disk with the full
+> information about them.
+> 
+> The ``.npy`` format is the standard binary file format in NumPy for
+> persisting a *single* arbitrary NumPy array on disk. The format stores all
+> of the shape and dtype information necessary to reconstruct the array
+> correctly even on another machine with a different architecture.
+> The format is designed to be as simple as possible while achieving
+> its limited goals.
+> 
+> The ``.npz`` format is the standard format for persisting *multiple* NumPy
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1038 líneas
+
+### `_function_base_impl.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 5776 líneas
+
+### `_histograms_impl.py`
+
+> Histogram-related functions
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1085 líneas
+
+### `_index_tricks_impl.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1048 líneas
+
+### `_iotools.py`
+
+> A collection of functions designed to help I/O with ascii files.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 900 líneas
+
+### `_nanfunctions_impl.py`
+
+> Functions that ignore NaN.
+> 
+> Functions
+> ---------
+> 
+> - `nanmin` -- minimum non-NaN value
+> - `nanmax` -- maximum non-NaN value
+> - `nanargmin` -- index of minimum non-NaN value
+> - `nanargmax` -- index of maximum non-NaN value
+> - `nansum` -- sum of non-NaN values
+> - `nanprod` -- product of non-NaN values
+> - `nancumsum` -- cumulative sum of non-NaN values
+> - `nancumprod` -- cumulative product of non-NaN values
+> - `nanmean` -- mean of non-NaN values
+> - `nanvar` -- variance of non-NaN values
+> - `nanstd` -- standard deviation of non-NaN values
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 2007 líneas
+
+### `_npyio_impl.py`
+
+> IO related functions.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 2491 líneas
+
+### `_polynomial_impl.py`
+
+> Functions to operate on polynomials.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1467 líneas
+
+### `_scimath_impl.py`
+
+> Wrapper functions to more user-friendly calling of certain math functions
+> whose output data-type is different than the input data-type in certain
+> domains of the input.
+> 
+> For example, for functions like `log` with branch cuts, the versions in this
+> module provide the mathematically valid answers in the complex plane::
+> 
+>   >>> import math
+>   >>> np.emath.log(-math.exp(1)) == (1+1j*math.pi)
+>   True
+> 
+> Similarly, `sqrt`, other base logarithms, `power` and trig functions are
+> correctly handled.  See their respective docstrings for specific examples.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 642 líneas
+
+### `_shape_base_impl.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1247 líneas
+
+### `_stride_tricks_impl.py`
+
+> Utilities that manipulate strides to achieve desirable effects.
+> 
+> An explanation of strides can be found in the :ref:`arrays.ndarray`.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 656 líneas
+
+### `_twodim_base_impl.py`
+
+> Basic functions for manipulating 2d arrays
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1242 líneas
+
+### `_type_check_impl.py`
+
+> Automatically adapted for numpy Sep 19, 2005 by convertcode.py
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 714 líneas
+
+### `_ufunclike_impl.py`
+
+> Module of functions that are like ufuncs in acting on arrays and optionally
+> storing results in an output array.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 212 líneas
+
+### `_user_array_impl.py`
+
+> Container class for backward compatibility with NumArray.
+> 
+> The user_array.container class exists for backward compatibility with NumArray
+> and is not meant to be used in new code. If you need to create an array
+> container class, we recommend either creating a class that wraps an ndarray
+> or subclasses ndarray.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 310 líneas
+
+### `_utils_impl.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, threadpoolctl · Variables de entorno: ninguna · 541 líneas
+
+### `_version.py`
+
+> Utility to compare (NumPy) version strings.
+> 
+> The NumpyVersion class allows properly comparing numpy version strings.
+> The LooseVersion and StrictVersion classes that distutils provides don't
+> work; they don't recognize anything like alpha/beta/rc/dev versions.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 153 líneas
+
+### `array_utils.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 7 líneas
+
+### `format.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 24 líneas
+
+### `introspect.py`
+
+> Introspection helper functions.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 94 líneas
+
+### `mixins.py`
+
+> Mixin classes for custom array types that don't inherit from ndarray.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 180 líneas
+
+### `npyio.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 1 líneas
+
+### `recfunctions.py`
+
+> Collection of utilities to manipulate structured arrays.
+> 
+> Most of these functions were initially implemented by John Hunter for
+> matplotlib.  They have been rewritten and extended for convenience.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1681 líneas
+
+### `scimath.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 13 líneas
+
+### `stride_tricks.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 1 líneas
+
+
+## herramientas/exr/_libs/numpy/lib/tests
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 0 líneas
+
+### `test__datasource.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 328 líneas
+
+### `test__iotools.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 358 líneas
+
+### `test__version.py`
+
+> Tests for the NumpyVersion class.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 64 líneas
+
+### `test_array_utils.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 32 líneas
+
+### `test_arraypad.py`
+
+> Tests for the array padding functions.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 1427 líneas
+
+### `test_arraysetops.py`
+
+> Test functions for 1D array set operations.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 1249 líneas
+
+### `test_arrayterator.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 45 líneas
+
+### `test_format.py`
+
+> Test the .npy file format.
+> 
+> Set up:
+> 
+>     >>> import sys
+>     >>> from io import BytesIO
+>     >>> from numpy.lib import format
+>     >>>
+>     >>> scalars = [
+>     ...     np.uint8,
+>     ...     np.int8,
+>     ...     np.uint16,
+>     ...     np.int16,
+>     ...     np.uint32,
+>     ...     np.int32,
+>     ...     np.uint64,
+> …
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 1043 líneas
+
+### `test_function_base.py`
+
+> (sin docstring)
+
+Paquetes de terceros: hypothesis, numpy, pytest · Variables de entorno: ninguna · 4800 líneas
+
+### `test_histograms.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 855 líneas
+
+### `test_index_tricks.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 703 líneas
+
+### `test_io.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 2733 líneas
+
+### `test_loadtxt.py`
+
+> Tests specific to `np.loadtxt` added during the move of loadtxt to be backed
+> by C code.
+> These tests complement those found in `test_io.py`.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 1083 líneas
+
+### `test_mixins.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 215 líneas
+
+### `test_nanfunctions.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 1474 líneas
+
+### `test_packbits.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 374 líneas
+
+### `test_polynomial.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 333 líneas
+
+### `test_recfunctions.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 1042 líneas
+
+### `test_regression.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 231 líneas
+
+### `test_shape_base.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 813 líneas
+
+### `test_stride_tricks.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 890 líneas
+
+### `test_twodim_base.py`
+
+> Test functions for matrix module
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 564 líneas
+
+### `test_type_check.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 473 líneas
+
+### `test_ufunclike.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 121 líneas
+
+### `test_utils.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 80 líneas
+
+
+## herramientas/exr/_libs/numpy/lib
+
+### `user_array.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 1 líneas
+
+
+## herramientas/exr/_libs/numpy/linalg
+
+### `__init__.py`
+
+> ``numpy.linalg``
+> ================
+> 
+> The NumPy linear algebra functions rely on BLAS and LAPACK to provide efficient
+> low level implementations of standard linear algebra algorithms. Those
+> libraries may be provided by NumPy itself using C versions of a subset of their
+> reference implementations but, when possible, highly optimized libraries that
+> take advantage of specialized processor functionality are preferred. Examples
+> of such libraries are OpenBLAS, MKL (TM), and ATLAS. Because those libraries
+> are multithreaded and processor dependent, environmental variables and external
+> packages such as threadpoolctl may be needed to control the number of threads
+> or specify the processor architecture.
+> 
+> - OpenBLAS: https://www.openblas.net/
+> - threadpoolctl: https://github.com/joblib/threadpoolctl
+> 
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 95 líneas
+
+### `_linalg.py`
+
+> Lite version of scipy.linalg.
+> 
+> Notes
+> -----
+> This module is a lite version of the linalg.py module in SciPy which
+> contains high-level Python interface to the LAPACK library.  The lite
+> version only accesses the following LAPACK functions: dgesv, zgesv,
+> dgeev, zgeev, dgesdd, zgesdd, dgelsd, zgelsd, dsyevd, zheevd, dgetrf,
+> zgetrf, dpotrf, zpotrf, dgeqrf, zgeqrf, zungqr, dorgqr.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 3666 líneas
+
+
+## herramientas/exr/_libs/numpy/linalg/tests
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 0 líneas
+
+### `test_deprecations.py`
+
+> Test deprecation and future warnings.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 21 líneas
+
+### `test_linalg.py`
+
+> Test functions for linalg module
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 2527 líneas
+
+### `test_regression.py`
+
+> Test functions for linalg module
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 191 líneas
+
+
+## herramientas/exr/_libs/numpy/ma
+
+### `__init__.py`
+
+> =============
+> Masked Arrays
+> =============
+> 
+> Arrays sometimes contain invalid or missing data.  When doing operations
+> on such arrays, we wish to suppress invalid values, which is the purpose masked
+> arrays fulfill (an example of typical use is given below).
+> 
+> For example, examine the following array:
+> 
+> >>> x = np.array([2, 1, 3, np.nan, 5, 2, 3, np.nan])
+> 
+> When we try to calculate the mean of the data, the result is undetermined:
+> 
+> >>> np.mean(x)
+> nan
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 53 líneas
+
+### `core.py`
+
+> numpy.ma : a package to handle missing or invalid values.
+> 
+> This package was initially written for numarray by Paul F. Dubois
+> at Lawrence Livermore National Laboratory.
+> In 2006, the package was completely rewritten by Pierre Gerard-Marchant
+> (University of Georgia) to make the MaskedArray class a subclass of ndarray,
+> and to improve support of structured arrays.
+> 
+> 
+> Copyright 1999, 2000, 2001 Regents of the University of California.
+> Released for unlimited redistribution.
+> 
+> * Adapted for numpy_core 2005 by Travis Oliphant and (mainly) Paul Dubois.
+> * Subclassing of the base `ndarray` 2006 by Pierre Gerard-Marchant
+>   (pgmdevlist_AT_gmail_DOT_com)
+> * Improvements suggested by Reggie Dugard (reggie_AT_merfinllc_DOT_com)
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 9019 líneas
+
+### `extras.py`
+
+> Masked arrays add-ons.
+> 
+> A collection of utilities for `numpy.ma`.
+> 
+> :author: Pierre Gerard-Marchant
+> :contact: pierregm_at_uga_dot_edu
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 2266 líneas
+
+### `mrecords.py`
+
+> :mod:`numpy.ma..mrecords`
+> 
+> Defines the equivalent of :class:`numpy.recarrays` for masked arrays,
+> where fields can be accessed as attributes.
+> Note that :class:`numpy.ma.MaskedArray` already supports structured datatypes
+> and the masking of individual fields.
+> 
+> .. moduleauthor:: Pierre Gerard-Marchant
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 739 líneas
+
+
+## herramientas/exr/_libs/numpy/ma/tests
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 0 líneas
+
+### `test_arrayobject.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 40 líneas
+
+### `test_core.py`
+
+> Tests suite for MaskedArray & subclassing.
+> 
+> :author: Pierre Gerard-Marchant
+> :contact: pierregm_at_uga_dot_edu
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 6242 líneas
+
+### `test_deprecations.py`
+
+> Test deprecation and future warnings.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 73 líneas
+
+### `test_extras.py`
+
+> Tests suite for MaskedArray.
+> Adapted from the original test_ma by Pierre Gerard-Marchant
+> 
+> :author: Pierre Gerard-Marchant
+> :contact: pierregm_at_uga_dot_edu
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 1945 líneas
+
+### `test_mrecords.py`
+
+> Tests suite for mrecords.
+> 
+> :author: Pierre Gerard-Marchant
+> :contact: pierregm_at_uga_dot_edu
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 495 líneas
+
+### `test_old_ma.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 939 líneas
+
+### `test_regression.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 83 líneas
+
+### `test_subclassing.py`
+
+> Tests suite for MaskedArray & subclassing.
+> 
+> :author: Pierre Gerard-Marchant
+> :contact: pierregm_at_uga_dot_edu
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 469 líneas
+
+
+## herramientas/exr/_libs/numpy/ma
+
+### `testutils.py`
+
+> Miscellaneous functions for testing masked arrays and subclasses
+> 
+> :author: Pierre Gerard-Marchant
+> :contact: pierregm_at_uga_dot_edu
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 294 líneas
+
+
+## herramientas/exr/_libs/numpy
+
+### `matlib.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 380 líneas
+
+
+## herramientas/exr/_libs/numpy/matrixlib
+
+### `__init__.py`
+
+> Sub-package containing the matrix class and related functions.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 12 líneas
+
+### `defmatrix.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1117 líneas
+
+
+## herramientas/exr/_libs/numpy/matrixlib/tests
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 0 líneas
+
+### `test_defmatrix.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 475 líneas
+
+### `test_interaction.py`
+
+> Tests of interaction of matrix with other parts of numpy.
+> 
+> Note that tests with MaskedArray and linalg are done in separate files.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 360 líneas
+
+### `test_masked_matrix.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 240 líneas
+
+### `test_matrix_linalg.py`
+
+> Test functions for linalg module using the matrix class.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 110 líneas
+
+### `test_multiarray.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 17 líneas
+
+### `test_numeric.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 18 líneas
+
+### `test_regression.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 31 líneas
+
+
+## herramientas/exr/_libs/numpy/polynomial
+
+### `__init__.py`
+
+> A sub-package for efficiently dealing with polynomials.
+> 
+> Within the documentation for this sub-package, a "finite power series,"
+> i.e., a polynomial (also referred to simply as a "series") is represented
+> by a 1-D numpy array of the polynomial's coefficients, ordered from lowest
+> order term to highest.  For example, array([1,2,3]) represents
+> ``P_0 + 2*P_1 + 3*P_2``, where P_n is the n-th order basis polynomial
+> applicable to the specific module in question, e.g., `polynomial` (which
+> "wraps" the "standard" basis) or `chebyshev`.  For optimal performance,
+> all operations on polynomials, including evaluation at an argument, are
+> implemented as operations on the coefficients.  Additional (module-specific)
+> information can be found in the docstring for the module of interest.
+> 
+> This package provides *convenience classes* for each of six different kinds
+> of polynomials:
+> 
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 187 líneas
+
+### `_polybase.py`
+
+> Abstract base class for the various polynomial Classes.
+> 
+> The ABCPolyBase class provides the methods needed to implement the common API
+> for the various polynomial classes. It operates as a mixin, but uses the
+> abc module from the stdlib, hence it is only available for Python >= 2.6.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1191 líneas
+
+### `chebyshev.py`
+
+> ====================================================
+> Chebyshev Series (:mod:`numpy.polynomial.chebyshev`)
+> ====================================================
+> 
+> This module provides a number of objects (mostly functions) useful for
+> dealing with Chebyshev series, including a `Chebyshev` class that
+> encapsulates the usual arithmetic operations.  (General information
+> on how this module represents and works with such polynomials is in the
+> docstring for its "parent" sub-package, `numpy.polynomial`).
+> 
+> Classes
+> -------
+> 
+> .. autosummary::
+>    :toctree: generated/
+> 
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 2053 líneas
+
+### `hermite.py`
+
+> ==============================================================
+> Hermite Series, "Physicists" (:mod:`numpy.polynomial.hermite`)
+> ==============================================================
+> 
+> This module provides a number of objects (mostly functions) useful for
+> dealing with Hermite series, including a `Hermite` class that
+> encapsulates the usual arithmetic operations.  (General information
+> on how this module represents and works with such polynomials is in the
+> docstring for its "parent" sub-package, `numpy.polynomial`).
+> 
+> Classes
+> -------
+> .. autosummary::
+>    :toctree: generated/
+> 
+>    Hermite
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1794 líneas
+
+### `hermite_e.py`
+
+> ===================================================================
+> HermiteE Series, "Probabilists" (:mod:`numpy.polynomial.hermite_e`)
+> ===================================================================
+> 
+> This module provides a number of objects (mostly functions) useful for
+> dealing with Hermite_e series, including a `HermiteE` class that
+> encapsulates the usual arithmetic operations.  (General information
+> on how this module represents and works with such polynomials is in the
+> docstring for its "parent" sub-package, `numpy.polynomial`).
+> 
+> Classes
+> -------
+> .. autosummary::
+>    :toctree: generated/
+> 
+>    HermiteE
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1692 líneas
+
+### `laguerre.py`
+
+> ==================================================
+> Laguerre Series (:mod:`numpy.polynomial.laguerre`)
+> ==================================================
+> 
+> This module provides a number of objects (mostly functions) useful for
+> dealing with Laguerre series, including a `Laguerre` class that
+> encapsulates the usual arithmetic operations.  (General information
+> on how this module represents and works with such polynomials is in the
+> docstring for its "parent" sub-package, `numpy.polynomial`).
+> 
+> Classes
+> -------
+> .. autosummary::
+>    :toctree: generated/
+> 
+>    Laguerre
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1729 líneas
+
+### `legendre.py`
+
+> ==================================================
+> Legendre Series (:mod:`numpy.polynomial.legendre`)
+> ==================================================
+> 
+> This module provides a number of objects (mostly functions) useful for
+> dealing with Legendre series, including a `Legendre` class that
+> encapsulates the usual arithmetic operations.  (General information
+> on how this module represents and works with such polynomials is in the
+> docstring for its "parent" sub-package, `numpy.polynomial`).
+> 
+> Classes
+> -------
+> .. autosummary::
+>    :toctree: generated/
+> 
+>     Legendre
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1655 líneas
+
+### `polynomial.py`
+
+> =================================================
+> Power Series (:mod:`numpy.polynomial.polynomial`)
+> =================================================
+> 
+> This module provides a number of objects (mostly functions) useful for
+> dealing with polynomials, including a `Polynomial` class that
+> encapsulates the usual arithmetic operations.  (General information
+> on how this module represents and works with polynomial objects is in
+> the docstring for its "parent" sub-package, `numpy.polynomial`).
+> 
+> Classes
+> -------
+> .. autosummary::
+>    :toctree: generated/
+> 
+>    Polynomial
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1683 líneas
+
+### `polyutils.py`
+
+> Utility classes and functions for the polynomial modules.
+> 
+> This module provides: error and warning objects; a polynomial base class;
+> and some routines used in both the `polynomial` and `chebyshev` modules.
+> 
+> Functions
+> ---------
+> 
+> .. autosummary::
+>    :toctree: generated/
+> 
+>    as_series    convert list of array_likes into 1-D arrays of common type.
+>    trimseq      remove trailing zeros.
+>    trimcoef     remove small trailing coefficients.
+>    getdomain    return the domain appropriate for a given set of abscissae.
+>    mapdomain    maps points between domains.
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 759 líneas
+
+
+## herramientas/exr/_libs/numpy/polynomial/tests
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 0 líneas
+
+### `test_chebyshev.py`
+
+> Tests for chebyshev module.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 639 líneas
+
+### `test_classes.py`
+
+> Test inter-conversion of different polynomial classes.
+> 
+> This tests the convert and cast methods of all the polynomial classes.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 625 líneas
+
+### `test_hermite.py`
+
+> Tests for hermite module.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 574 líneas
+
+### `test_hermite_e.py`
+
+> Tests for hermite_e module.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 575 líneas
+
+### `test_laguerre.py`
+
+> Tests for laguerre module.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 556 líneas
+
+### `test_legendre.py`
+
+> Tests for legendre module.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 587 líneas
+
+### `test_polynomial.py`
+
+> Tests for polynomial module.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 713 líneas
+
+### `test_polyutils.py`
+
+> Tests for polyutils module.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 123 líneas
+
+### `test_printing.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 562 líneas
+
+### `test_symbol.py`
+
+> Tests related to the ``symbol`` attribute of the ABCPolyBase class.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 217 líneas
+
+
+## herramientas/exr/_libs/numpy/random
+
+### `__init__.py`
+
+> ========================
+> Random Number Generation
+> ========================
+> 
+> Use ``default_rng()`` to create a `Generator` and call its methods.
+> 
+> =============== =========================================================
+> Generator
+> --------------- ---------------------------------------------------------
+> Generator       Class implementing all of the random number distributions
+> default_rng     Default constructor for ``Generator``
+> =============== =========================================================
+> 
+> ============================================= ===
+> BitGenerator Streams that work with Generator
+> --------------------------------------------- ---
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 213 líneas
+
+
+## herramientas/exr/_libs/numpy/random/_examples/cffi
+
+### `extending.py`
+
+> Use cffi to access any of the underlying C functions from distributions.h
+
+Paquetes de terceros: cffi, numpy · Variables de entorno: ninguna · 44 líneas
+
+### `parse.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 53 líneas
+
+
+## herramientas/exr/_libs/numpy/random/_examples/numba
+
+### `extending.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numba, numpy · Variables de entorno: ninguna · 86 líneas
+
+### `extending_distributions.py`
+
+> Building the required library in this example requires a source distribution
+> of NumPy or clone of the NumPy git repository since distributions.c is not
+> included in binary distributions.
+> 
+> On *nix, execute in numpy/random/src/distributions
+> 
+> export ${PYTHON_VERSION}=3.8 # Python version
+> export PYTHON_INCLUDE=#path to Python's include folder, usually \
+>     ${PYTHON_HOME}/include/python${PYTHON_VERSION}m
+> export NUMPY_INCLUDE=#path to numpy's include folder, usually \
+>     ${PYTHON_HOME}/lib/python${PYTHON_VERSION}/site-packages/numpy/_core/include
+> gcc -shared -o libdistributions.so -fPIC distributions.c \
+>     -I${NUMPY_INCLUDE} -I${PYTHON_INCLUDE}
+> mv libdistributions.so ../../_examples/numba/
+> 
+> On Windows
+> …
+
+Paquetes de terceros: cffi, numba, numpy · Variables de entorno: ninguna · 67 líneas
+
+
+## herramientas/exr/_libs/numpy/random
+
+### `_pickle.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 88 líneas
+
+
+## herramientas/exr/_libs/numpy/random/tests
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 0 líneas
+
+
+## herramientas/exr/_libs/numpy/random/tests/data
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 0 líneas
+
+
+## herramientas/exr/_libs/numpy/random/tests
+
+### `test_direct.py`
+
+> (sin docstring)
+
+Paquetes de terceros: cffi, numpy, pytest · Variables de entorno: ninguna · 670 líneas
+
+### `test_extending.py`
+
+> (sin docstring)
+
+Paquetes de terceros: Cython, cffi, cython, numba, numpy, pytest · Variables de entorno: ninguna · 129 líneas
+
+### `test_generator_mt19937.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 2830 líneas
+
+### `test_generator_mt19937_regressions.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 240 líneas
+
+### `test_random.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 1723 líneas
+
+### `test_randomstate.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 2107 líneas
+
+### `test_randomstate_regression.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 249 líneas
+
+### `test_regression.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 174 líneas
+
+### `test_seed_sequence.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 103 líneas
+
+### `test_smoke.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 882 líneas
+
+
+## herramientas/exr/_libs/numpy/rec
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 2 líneas
+
+
+## herramientas/exr/_libs/numpy/strings
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 2 líneas
+
+
+## herramientas/exr/_libs/numpy/testing
+
+### `__init__.py`
+
+> Common test support for all numpy test scripts.
+> 
+> This single module should provide all the common functionality for numpy tests
+> in a single location, so that test scripts can just import it and work right
+> away.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 22 líneas
+
+
+## herramientas/exr/_libs/numpy/testing/_private
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 0 líneas
+
+### `extbuild.py`
+
+> Build a c-extension module on-the-fly in tests.
+> See build_and_import_extensions for usage hints
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 247 líneas
+
+### `utils.py`
+
+> Utility function to facilitate testing.
+
+Paquetes de terceros: numpy, psutil, pytest, win32pdh · Variables de entorno: ninguna · 2899 líneas
+
+
+## herramientas/exr/_libs/numpy/testing
+
+### `overrides.py`
+
+> Tools for testing implementations of __array_function__ and ufunc overrides
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 84 líneas
+
+### `print_coercion_tables.py`
+
+> Prints type-coercion tables for the built-in NumPy types
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 207 líneas
+
+
+## herramientas/exr/_libs/numpy/testing/tests
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 0 líneas
+
+### `test_utils.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 2147 líneas
+
+
+## herramientas/exr/_libs/numpy/tests
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 0 líneas
+
+### `test__all__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 10 líneas
+
+### `test_configtool.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 51 líneas
+
+### `test_ctypeslib.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 406 líneas
+
+### `test_lazyloading.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 35 líneas
+
+### `test_matlib.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 59 líneas
+
+### `test_numpy_config.py`
+
+> Check the numpy config is valid.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 47 líneas
+
+### `test_numpy_version.py`
+
+> Check the numpy version is valid.
+> 
+> Note that a development version is marked by the presence of 'dev0' or '+'
+> in the version string, all else is treated as a release. The version string
+> itself is set from the output of ``git describe`` which relies on tags.
+> 
+> Examples
+> --------
+> 
+> Valid Development: 1.22.0.dev0 1.22.0.dev0+5-g7999db4df2 1.22.0+5-g7999db4df2
+> Valid Release: 1.21.0.rc1, 1.21.0.b1, 1.21.0
+> Invalid: 1.22.0.dev, 1.22.0.dev0-5-g7999db4dfB, 1.21.0.d1, 1.21.a
+> 
+> Note that a release is determined by the version string, which in turn
+> is controlled by the result of the ``git describe`` command.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 54 líneas
+
+### `test_public_api.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 723 líneas
+
+### `test_reloading.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 69 líneas
+
+### `test_scripts.py`
+
+> Test scripts
+> 
+> Test that we can run executable scripts that have been installed with numpy.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 45 líneas
+
+### `test_warnings.py`
+
+> Tests which scan for certain occurrences in the code, they may not find
+> all of these occurrences but should catch almost all.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 81 líneas
+
+
+## herramientas/exr/_libs/numpy/typing
+
+### `__init__.py`
+
+> ============================
+> Typing (:mod:`numpy.typing`)
+> ============================
+> 
+> .. versionadded:: 1.20
+> 
+> Large parts of the NumPy API have :pep:`484`-style type annotations. In
+> addition a number of type aliases are available to users, most prominently
+> the two below:
+> 
+> - `ArrayLike`: objects that can be converted to arrays
+> - `DTypeLike`: objects that can be converted to dtypes
+> 
+> .. _typing-extensions: https://pypi.org/project/typing-extensions/
+> 
+> Mypy plugin
+> …
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 225 líneas
+
+### `mypy_plugin.py`
+
+> A mypy_ plugin for managing a number of platform-specific annotations.
+> Its functionality can be split into three distinct parts:
+> 
+> * Assigning the (platform-dependent) precisions of certain `~numpy.number`
+>   subclasses, including the likes of `~numpy.int_`, `~numpy.intp` and
+>   `~numpy.longlong`. See the documentation on
+>   :ref:`scalar types <arrays.scalars.built-in>` for a comprehensive overview
+>   of the affected classes. Without the plugin the precision of all relevant
+>   classes will be inferred as `~typing.Any`.
+> * Removing all extended-precision `~numpy.number` subclasses that are
+>   unavailable for the platform in question. Most notably this includes the
+>   likes of `~numpy.float128` and `~numpy.complex256`. Without the plugin *all*
+>   extended-precision types will, as far as mypy is concerned, be available
+>   to all platforms.
+> * Assigning the (platform-dependent) precision of `~numpy.ctypeslib.c_intp`.
+>   Without the plugin the type will default to `ctypes.c_int64`.
+> …
+
+Paquetes de terceros: mypy, numpy · Variables de entorno: ninguna · 200 líneas
+
+
+## herramientas/exr/_libs/numpy/typing/tests
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 0 líneas
+
+
+## herramientas/exr/_libs/numpy/typing/tests/data/pass
+
+### `arithmetic.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 614 líneas
+
+### `array_constructors.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 137 líneas
+
+### `array_like.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 37 líneas
+
+### `arrayprint.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 38 líneas
+
+### `arrayterator.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 28 líneas
+
+### `bitwise_ops.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 131 líneas
+
+### `comparisons.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 316 líneas
+
+### `dtype.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 58 líneas
+
+### `einsumfunc.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 36 líneas
+
+### `flatiter.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 26 líneas
+
+### `fromnumeric.py`
+
+> Tests for :mod:`numpy._core.fromnumeric`.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 272 líneas
+
+### `index_tricks.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 62 líneas
+
+### `lib_user_array.py`
+
+> Based on the `if __name__ == "__main__"` test code in `lib/_user_array_impl.py`.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 22 líneas
+
+### `lib_utils.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 19 líneas
+
+### `lib_version.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 18 líneas
+
+### `literal.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 52 líneas
+
+### `ma.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 199 líneas
+
+### `mod.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 149 líneas
+
+### `modules.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 45 líneas
+
+### `multiarray.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 77 líneas
+
+### `ndarray_conversion.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 81 líneas
+
+### `ndarray_misc.py`
+
+> Tests for miscellaneous (non-magic) ``np.ndarray``/``np.generic`` methods.
+> 
+> More extensive tests are performed for the methods'
+> function-based counterpart in `../from_numeric.py`.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 199 líneas
+
+### `ndarray_shape_manipulation.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 47 líneas
+
+### `nditer.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 4 líneas
+
+### `numeric.py`
+
+> Tests for :mod:`numpy._core.numeric`.
+> 
+> Does not include tests which fall under ``array_constructors``.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 90 líneas
+
+### `numerictypes.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 17 líneas
+
+### `random.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 1498 líneas
+
+### `recfunctions.py`
+
+> These tests are based on the doctests from `numpy/lib/recfunctions.py`.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 164 líneas
+
+### `scalars.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 262 líneas
+
+### `shape.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 19 líneas
+
+### `simple.py`
+
+> Simple expression that should pass with mypy.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 170 líneas
+
+### `ufunc_config.py`
+
+> Typing tests for `numpy._core._ufunc_config`.
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 64 líneas
+
+### `ufunclike.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 52 líneas
+
+### `ufuncs.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 16 líneas
+
+### `warnings_and_errors.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 6 líneas
+
+
+## herramientas/exr/_libs/numpy/typing/tests
+
+### `test_isfile.py`
+
+> (sin docstring)
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 35 líneas
+
+### `test_runtime.py`
+
+> Test the runtime usage of `numpy.typing`.
+
+Paquetes de terceros: numpy, pytest · Variables de entorno: ninguna · 103 líneas
+
+### `test_typing.py`
+
+> (sin docstring)
+
+Paquetes de terceros: _pytest, mypy, pytest · Variables de entorno: NUMPY_TYPING_TEST_CLEAR_CACHE · 207 líneas
+
+
+## herramientas/exr/_libs/numpy
+
+### `version.py`
+
+> Module to expose more detailed version info for the installed `numpy`
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 11 líneas
+
+
+## herramientas/exr/_libs/OpenImageIO
+
+### `__init__.py`
+
+> (sin docstring)
+
+Paquetes de terceros: ninguno · Variables de entorno: OPENIMAGEIO_PYTHON_LOAD_DLLS_FROM_PATH, PATH · 50 líneas
+
+
+## herramientas/exr
+
+### `compara_generado.py`
+
+> Compara lo que salió de ComfyUI con la entrada del lienzo: cuánto tocó de la placa (no debería tocar
+> nada), cómo quedó el relleno y dónde está la costura. Sirve para saber QUÉ está fallando antes de tocar
+> parámetros, en vez de adivinar.
+> 
+> Uso:
+>   python herramientas/exr/compara_generado.py <lienzo.exr> <lienzo_mascara.png> <generado.exr> [más generados...]
+> 
+>   <lienzo.exr>        el archivo que entró al nodo LoadImage (montado con placa_a_comfy.py)
+>   <mascara.png>       su máscara (blanco = lo que había que generar)
+>   <generado.exr>      el EXR que escribió SaveImageAdvanced; se pueden pasar varios y los compara todos
+> 
+> Qué imprime, por generado:
+>   · PLACA  → % de píxeles tocados y diferencia media/máxima. Con Postsampling debe salir 0,0 % / 0,0000;
+>              si sale distinto, el flujo está tocando lo que no debe (máscara mal, o Postsampling sin pegar).
+>   · RELLENO→ media/máximo del área generada. Si es ~igual que la entrada (negro puro) el modelo NO generó
+>              nada: faltan pasos. Si es mucho más brillante que la placa, está inventando de más.
+> …
+
+Paquetes de terceros: cv2, numpy, placa_a_comfy · Variables de entorno: ninguna · 83 líneas
+
+### `placa_a_comfy.py`
+
+> Deja una placa EXR (de Premiere o de Photoshop) lista para ComfyUI: imagen float32 y lienzo 16:9 o 9:16 montado, sin recortar nada.
+> 
+> Los EXR que escribe Premiere (ProEXR) traen canales con nombres raros («Layer 0.R», «Remove tool
+> edits.image.A») y cabeceras que ffmpeg / PyAV / OpenCV / Pillow / imageio NO saben leer; OpenImageIO
+> sí (esta herramienta lo instala solo en `_libs/` la primera vez, sin tocar el python de ComfyUI).
+> 
+> Qué hace, en orden:
+>   1. Lee la imagen APILANDO LAS CAPAS DEL ARCHIVO. Un EXR exportado desde Photoshop no está aplanado:
+>      cada capa del documento es un grupo de canales («Layer 0.R/.G/.B», «Remove tool edits.…») y lo que se
+>      ve es el resultado de apilarlos de abajo hacia arriba, en el orden en que el archivo los escribió.
+>      Coger solo «Layer 0» devuelve la placa ORIGINAL, sin la edición. Los grupos «<capa>.image» son los
+>      datos internos de una edición viva: se ignoran porque apilados dejan un parche visible. Con --capa se
+>      fuerza un grupo y con --con-image se apilan también esos datos.
+>   2. Quita las barras negras de letterbox si las hay (filas/columnas con media ~0 y corte duro).
+>   3. Recupera los píxeles reales que Premiere dejó fuera del cuadro (el dataWindow llega más lejos
+>      que el displayWindow: en Still001 había 25 px de imagen a cada lado que se habían perdido).
+> …
+
+Paquetes de terceros: OpenImageIO, PIL, cv2, numpy · Variables de entorno: COMFY_INPUT · 552 líneas
+
+
 ## herramientas/imagen
 
 ### `componer_paquete.py`
@@ -943,6 +4753,76 @@ Paquetes de terceros: PIL, cv2, numpy · Variables de entorno: ninguna · 26 lí
 > punto negro y el color medio, y los aplica al paquete nuevo. Imprime los valores medidos.
 
 Paquetes de terceros: PIL, cv2, numpy · Variables de entorno: ninguna · 128 líneas
+
+### `klein3_editar_frame.py`
+
+> FLUX 3 Image Klein (base INT8) por la API de ComfyUI local: edicion con referencias y cajas de posicion.
+> 
+> Uso (python_embeded de ComfyUI, con ComfyUI abierto en 127.0.0.1:8188):
+>   python klein3_editar_frame.py --imagen REF0.png [REF1.png ...] --prompt "... <ref_image_0> ... <obj_1> ..."
+>       --cajas '[{"desc":"...","bbox":[ymin,xmin,ymax,xmax]}]' --w 896 --h 1600 --pasos 30 --semilla 1 --salida SALIDA.png
+> 
+> - Las referencias se citan en el prompt como <ref_image_0>, <ref_image_1>... y las cajas como <obj_1>, <obj_2>...
+> - bbox en rejilla 0-1000 con orden [ymin, xmin, ymax, xmax] (formato de CreateBoundingBoxes).
+> - Necesita flux3-image-klein-base-int8-convrot, qwen3vl_4b_int8_convrot (tipo flux3) y flux2-vae en los modelos de ComfyUI.
+> - Licencia FLUX Kommunity (gratis por debajo de 5 M USD de ingresos anuales; por encima decide DROP).
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 61 líneas
+
+### `klein_editar_frame.py`
+
+> Edita un fotograma con Flux 2 Klein 9B (fp8) en el ComfyUI local, sin abrir la interfaz.
+> 
+> Es el flujo "1a Image Edit" de Anton en formato API: una imagen de referencia + un prompt de
+> edición (por ejemplo, quitar personajes). La salida se guarda en la carpeta que se indique y
+> también queda en ComfyUI/output con el prefijo "claude_klein".
+> 
+> Uso (con el Python de ComfyUI, y ComfyUI ya arrancado en 127.0.0.1:8188):
+> 
+>     python klein_editar_frame.py --imagen T04.png --salida T04_limpio.png         --prompt "Remove both people ..." [--semilla 1] [--megapixeles 2.0] [--pasos 6]         [--lora Flux2-Klein-9B-consistency-V2.safetensors:0.8]
+> 
+> Klein 9B es de uso NO comercial: solo para pruebas de flujo, no para anuncios sin permiso de DROP.
+> No guarda claves ni toca los ficheros de entrada de Anton: sube una copia con prefijo "claude_".
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 112 líneas
+
+### `nkd_klein3_generar.py`
+
+> FLUX 3 Image Klein base con los nodos NKD reales (Presampling/Postsampling) por la API de ComfyUI local.
+> 
+> Uso (python_embeded de ComfyUI, con ComfyUI abierto en 127.0.0.1:8188):
+>   python nkd_klein3_generar.py especificacion.json SEMILLA salida.png
+> 
+> especificacion.json:
+>   {"refs": ["ref0.png", "ref1.png", ...],      # <ref_image_0>, <ref_image_1>...
+>    "caption": "prompt con <ref_image_0> y <id> de cada caja",
+>    "state": {"elements": [{"id": "puerta_1", "kind": "new", "ref": null, "desc": "...", "src": null,
+>                            "tgt": [arriba, izquierda, abajo, derecha]}]},   # rejilla 0-1000, sin fuente = kind "new"
+>    "mp": 1.4, "steps": 30,
+>    "mask": "mascara.png", "resize": false, "mask_expand": 16, "mask_blur": 8, "inpaint_blend": 0.3}   # opcional: inpainting (blanco = se rehace)
+> 
+> - Guia 3,5, euler, simple, formato 9:16 y 1,4 MP por defecto (ajustar en el codigo si hace falta otro formato).
+> - Necesita flux3-image-klein-base-int8-convrot, qwen3vl_4b_int8_convrot (tipo flux3) y flux2-vae.
+> - Inpainting de detalles: pasar "mask" y dejar "elements" VACIO (las cajas estorban en el prompt) con un prompt corto.
+> …
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 76 líneas
+
+### `paquete_estandar.py`
+
+> RECETA ESTANDAR del paquete de Selvia en una toma (la de V611, aprobada casi siempre a la primera): UNA pasada de Nano Banana 2.1 que SUSTITUYE
+> en el mismo sitio el envase de la competencia por el paquete de Selvia, con la misma orientacion y perspectiva, el tamano real (15 x 25 cm), el enfoque,
+> la luz y el grano de lo que esta a su misma distancia. No se quita y se pone en otro lado: eso rompe la escala y da aspecto de pegatina.
+> 
+> Uso (desde el proyecto, con el frame del swap aprobado):
+>     python <repo>\herramientas\imagen\paquete_estandar.py --frame TOMAS/SWAP/T26_swap_v2.png --out TOMAS/PAQUETE/T26_paq_v1.png \
+>         --desc "bote de Sabel (Black Seed Oil) que sostiene en alto con la mano derecha, junto a su cara" [--color-ref ruta] [--mano "la mano lleva guante rosa"]
+>     luego: python <repo>\.claude\skills\drama-ad-machine\scripts\gemini_run.py --jobs jobs_paquete.json
+> Refs fijas (imagen 2 y 3): trabajo/videos/V565/ENV/paquete_selvia.png y trabajo/EMPAQUE_NUEVO/Packagae-etiquete.jpg. Imagen 4 opcional: un paquete ya aprobado de la misma escena (color y luz).
+> ANTES DE ENSEÑAR: escala (alto del paquete ~ alto de una cabeza; mas grande = mal), volumen/sombras (no pegatina), mano que agarra, texto grande legible.
+> Todo intento, bueno o malo, se registra en la mesa.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 27 líneas
 
 ### `retoque_paquete_zoom.py`
 
@@ -1263,6 +5143,82 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 77 líneas
 
 ## herramientas/video
 
+### `bucle_edicion_nb.py`
+
+> Bucle de edicion de UN fotograma con Nano Banana 2.1 (sin pegar ni componer: se edita el fotograma completo).
+> Gemini escribe el prompt de edicion, NB 2.1 genera, Gemini critica original vs nuevo y se itera. Generaliza el de V739.
+> Modos:
+>   bolsa : sustituye la bolsa rival por la de Selvia; guia magenta con la huella de la bolsa original; mide el tamano (tol. 20 %).
+>   libre : cualquier otro cambio (ingredientes, capsula, tarjeta); sin guia de tamano.
+> Uso (raiz del repo; el fotograma va en EDITS/<proyecto>/_omni/frames/<clave>.png):
+>   python herramientas/video/bucle_edicion_nb.py C21 --proyecto V741 --modo bolsa --extra "..." [--refs a.png b.png] [--rondas 3] [--sin-pegatina-texto]
+> Salida: EDITS/<proyecto>/_omni/bucle/<clave>_r#.png, _r#_critica.json, <clave>_final.png. Imprime tokens de Gemini (texto); cada imagen NB cuesta aparte.
+> Clave GEMINI_API_KEY de .env (nunca se imprime).
+
+Paquetes de terceros: PIL, requests · Variables de entorno: ninguna · 73 líneas
+
+### `extraer_frames_cortes.py`
+
+> Extrae fotogramas (inicio, medio, fin) de cada corte de un video y monta hojas de contacto numeradas.
+> 
+> Uso (rutas absolutas, no toca trabajo/):
+>   python herramientas/video/extraer_frames_cortes.py <video> <cortes.json> <carpeta_salida> [--por-hoja 8] [--ancho 360]
+> 
+> cortes.json = lista de {"corte": 1, "ini": 0.0, "fin": 1.56}  (segundos de la secuencia de Premiere).
+> Salida: <salida>/C##_ini.png, C##_med.png, C##_fin.png y <salida>/hojas/hoja_##.jpg (frame medio de cada corte, con su C## y tiempos).
+
+Paquetes de terceros: PIL · Variables de entorno: ninguna · 42 líneas
+
+### `igualar_color_clip.py`
+
+> Iguala el color de un clip al ultimo fotograma del clip anterior (corte invisible), sin pasar por Premiere.
+> 
+> Ajusta un polinomio de grado 3 en LAB entre el primer fotograma del clip y el fotograma de referencia (el clip se genero
+> a partir de ese fotograma, asi que es la misma escena y pose) y lo aplica a TODOS los fotogramas. El audio se copia.
+> Imprime la diferencia por zonas (pared alta/baja, puerta, toalla, global) antes y despues.
+> 
+> Uso:
+>   python herramientas/video/igualar_color_clip.py --ref anterior.mp4 --ref-t 5.43 --clip nuevo.mp4 --out nuevo_C.mp4 [--clip-t 0] [--ref-img frame.png]
+>   (--ref-img sustituye a --ref/--ref-t cuando la referencia ya es un PNG; --clip-t = instante del clip que corresponde a la referencia)
+> Ejemplo V735: T02 contra T01 crudo, luego el bloque 1 contra el T02 igualado, etc. (la cadena nunca toca el T01).
+
+Paquetes de terceros: cv2, numpy · Variables de entorno: ninguna · 88 líneas
+
+### `paquete_parche_clip.py`
+
+> Sustituye el paquete de un clip de camara FIJA por el paquete corregido, fotograma a fotograma, sin volver a generar el clip.
+> 
+> Cuando el clip ya esta aprobado y solo falla el paquete (texto viejo, falta la franja superior o la insignia 18 EN 1), se compone
+> el packshot real sobre UN fotograma (herramientas/imagen/componer_paquete.py) y este script pega ese resultado en todos los
+> fotogramas. Donde algo pasa por encima del paquete (burbujas, rotulos, dedos) el fotograma se respeta.
+> 
+> Uso:
+>     python <repo>\herramientas\video\paquete_parche_clip.py --entrada clip.mp4 --ref-vieja f3.png --ref-nueva f3_new.png \
+>         --salida clip_v2.mp4 [--silueta sil.png] [--umbral 34] [--margen 3] [--crf 14] [--debug DIR]
+> 
+> --ref-vieja : el fotograma del clip (PNG a la resolucion del clip) usado como base en componer_paquete.py.
+> --ref-nueva : ese mismo fotograma con el paquete corregido.
+> --umbral    : diferencia (0-255) respecto a --ref-vieja a partir de la cual se considera que algo tapa el paquete y se conserva el original.
+> La salida lleva el mismo codec y formato que el original (sin etiquetas de color, igual que los clips de V727).
+> No sobrescribe: si --salida existe, aborta (regla: cada version con nombre nuevo).
+
+Paquetes de terceros: cv2, numpy · Variables de entorno: ninguna · 155 líneas
+
+### `placa_final_alfa.py`
+
+> Placa final de anuncio (titulo de marca + cajas con check + CTA neon con flechas) en .mov ProRes 4444 CON ALFA.
+> Clon de la placa de cierre de un anuncio de referencia (V569): mismas posiciones, ritmo y animaciones, con el copy de Selvia.
+> 
+> Uso (desde la raiz del repo):
+>   python herramientas/video/placa_final_alfa.py <salida.mov> [--copy copy.json] [--dur 14.03] [--fps 25] [--ancho 1080 --alto 1920]
+> Sin --copy usa el copy de Selvia de V569. El JSON puede traer: titulo, cajas (3 listas de 2 lineas), cta (2 lineas).
+> Tiempos (segundos desde el inicio de la placa; los de V569: placa empieza en 340,5 s del original):
+>   titulo 0-... | caja1 3,75 | caja2 5,0 | caja3 5,6 | CTA 6,7 | flechas 7,2 | titulo y cajas salen a 11,9 | CTA+flechas hasta el final.
+> Fuentes: Montserrat ExtraBold (titulo y CTA) y Poppins Regular (cajas), de C:\Windows\Fonts.
+> La referencia mide 720x1274; las coordenadas estan en ese espacio y se escalan al lienzo de salida.
+
+Paquetes de terceros: PIL, numpy, salida_segura · Variables de entorno: ninguna · 220 líneas
+
 ### `recodificar_edicion.py`
 
 > Recodifica los clips de una carpeta (p. ej. APROBADOS_1080) a un mp4 comodo para EDITAR en Premiere: GOP corto (un fotograma clave cada 12) y tope de bitrate (por defecto 20 Mb/s).
@@ -1282,6 +5238,18 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 77 líneas
 > Mejora pendiente para la mesa: llamarlo desde aprobados.py al escalar (ver memoria mesa-pendiente-codificar-aprobados-edicion).
 
 Paquetes de terceros: ninguno · Variables de entorno: ninguna · 84 líneas
+
+### `rotulo_oferta_mov.py`
+
+> Rotulo de oferta de dos lineas con el estilo del original de V775 (medido en REF/V775_Reference.mp4, seg. 167,3-170,4, y pasado a 1080x1920):
+> amarillo (238,247,16), Montserrat ExtraBold en mayusculas, sombra negra suave, sin caja, arriba sobre el techo (linea 1 al 16 % de la altura, linea 2 al 21 %).
+> Animacion copiada del original: la linea 1 entra en ~0,35 s subiendo y ampliandose (escala 0,7->1, 55 px, opacidad 0->1) y se queda fija; la linea 2 se funde en 0,5 s
+> y va creciendo mientras se mantiene (escala 1-0,49*(1-p)^2 con p = tiempo/2 s, tope 1). Ambas desaparecen en seco en --fin (el corte del plano).
+> Salida: .mov ProRes 4444 con alfa de toda la secuencia (--dur), para soltarlo en el segundo 0 sobre la pista de arriba, como los subtitulos.
+> uso: python herramientas/video/rotulo_oferta_mov.py --linea1 "COMPRA 2" --linea2 "LLEVATE 1 GRATIS" --t1 158.47 --t2 159.87 --fin 161.875 --dur 181.5833 --fps 24 --salida <x.mov>
+> (--png t x.png saca el fotograma de ese instante para comparar). Si otro original usa otro estilo, hay que medirlo de nuevo. Coste: solo CPU, 0 $.
+
+Paquetes de terceros: PIL, salida_segura · Variables de entorno: ninguna · 87 líneas
 
 ### `seedance_directo.py`
 
@@ -1314,6 +5282,20 @@ Paquetes de terceros: ninguno · Variables de entorno: MAGNIFIC_API_KEY · 80 l�
 
 Paquetes de terceros: ninguno · Variables de entorno: MAGNIFIC_API_KEY · 60 líneas
 
+### `subs_cajas_mov.py`
+
+> Subtitulos en CAJA (una caja redondeada por linea, texto en minusculas) en un .mov con TRANSPARENCIA (ProRes 4444 con alfa), para soltar sobre Premiere.
+> Estilo medido sobre la referencia de V720 (720x1280, reescalado a 1080x1920): caja blanca con texto negro; las primeras N cues (el hook) en caja roja oscura con texto blanco.
+> Medidas en 1080x1920: caja de una linea 75 px de alto, radio 12, relleno lateral 13, letra Proxima Nova Bold 56, centro del bloque al 58,7 % de la altura (y=1127),
+> ancho maximo de caja 980; si no cabe en una linea se parte en dos (reparto voraz) y las cajas de las dos lineas se tocan.
+> 
+> Los TIEMPOS y el TEXTO de cada cue salen de un *_cues.txt de subs_karaoke_mov.py (ya cortado por sentido, con los cambios clavados en los cortes de Premiere):
+>   python herramientas/video/subs_karaoke_mov.py --guion g.txt --stt s.json --grupos grupos.txt --manda-guion --cortes cortes.json --fps 25 --dur 106 --salida tmp/x.mov
+>   python herramientas/video/subs_cajas_mov.py --cues tmp/x_cues.txt --salida <carpeta>/V720_ES_subs_cajas.mov --dur 106 --rojas 2
+> Cambio de cue = salto limpio (sin animacion), como la referencia. Coste: solo CPU, 0 $.
+
+Paquetes de terceros: PIL, salida_segura · Variables de entorno: ninguna · 129 líneas
+
 ### `subs_karaoke_mov.py`
 
 > Subtitulos «karaoke» (la palabra que suena en amarillo, el resto en blanco) en un .mov con TRANSPARENCIA (ProRes 4444 con alfa), para soltar sobre la secuencia en Premiere.
@@ -1331,7 +5313,63 @@ Paquetes de terceros: ninguno · Variables de entorno: MAGNIFIC_API_KEY · 60 l�
 > Deja ademas <salida>.ass y <salida>_cues.txt (lista de cues con tiempos, para revisar).
 > Coste: solo CPU, 0 $. El peso lo controla el propio ProRes 4444 (fotogramas casi vacios pesan muy poco).
 
-Paquetes de terceros: ninguno · Variables de entorno: ninguna · 251 líneas
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 362 líneas
+
+### `subs_original_caja_gris_mov.py`
+
+> Subtitulos con el estilo del ORIGINAL de V786 (medido sobre REF/V786_Reference.mp4, 720x1280): texto blanco Bold sobre una caja gris oscura
+> translucida por linea (las cajas de dos lineas se tocan), una caja por linea con el ancho de su texto, centradas; centro del bloque al 77 % de la altura
+> (y 987 sobre 1280). Medidas en 720x1280: caja de una linea 62 px de alto (y 925-987 la primera), relleno lateral 27, radio 10, letra Open Sans Bold 39 (el original lleva una
+> Inter parecida; con esta el texto de "chorrito debil goteadas" mide 455 px frente a los 460 del original). Todo se escala si --ancho/--alto no son 720x1280.
+> Entrada: un *_cues.txt de subs_karaoke_mov.py ('h:mm:ss.cc -> h:mm:ss.cc  texto'). Salida: .mov ProRes 4444 con alfa para soltar sobre la secuencia.
+>   python herramientas/video/subs_original_caja_gris_mov.py --cues x_cues.txt --salida <x>.mov --dur 180.27 --fps 30 --ancho 1080 --alto 1920
+> Cambio de cue = salto limpio. Coste: solo CPU, 0 $. Si otro original usa otro estilo, hay que medirlo de nuevo (ver subs_cajas_mov.py para cajas blancas).
+
+Paquetes de terceros: PIL, salida_segura · Variables de entorno: ninguna · 134 líneas
+
+### `subs_original_mov.py`
+
+> Subtitulos con el estilo EXACTO del original de V735 (medido sobre REF/V735_Reference.mp4, 720x1280) en un .mov ProRes 4444 con transparencia.
+> Dos estilos, como el original:
+>   - HOOK (primer cue): caja blanca redondeada (x 36-683, y 618-773 sobre 720x1280), texto negro Montserrat Medium 41, 3 lineas centradas, paso de linea 44, con emoji.
+>   - CUERPO: texto blanco con contorno negro fino (2 px), Montserrat Medium 40, 2 lineas centradas, paso de linea 42, centro del bloque al 70 % de la altura (y 895 sobre 1280).
+> Todo se escala si --ancho/--alto no son 720x1280. Cambio de cue = salto limpio.
+> Entrada: un *_cues.txt de subs_karaoke_mov.py ('h:mm:ss.cc -> h:mm:ss.cc  texto'); --agrupar junta los cues de 1-4 palabras en cues de 2 lineas (5-8 palabras, cortes por sentido).
+>   python herramientas/video/subs_original_mov.py --cues x_cues.txt --agrupar --hook-hasta 3.83 --hook-texto "..." --salida V735_ES_subs_original.mov --dur 114.708 --fps 24
+> Coste: solo CPU, 0 $.
+
+Paquetes de terceros: PIL, salida_segura · Variables de entorno: ninguna · 220 líneas
+
+### `subs_pildora_mov.py`
+
+> Subtitulos en PILDORA con el estilo del original de V775 (medido sobre su referencia y sobre un fotograma 1080x1920): texto blanco Montserrat Bold 60,
+> minusculas y SIN signos de puntuacion (asi son los del original), sobre una pildora negra al 50 % de transparencia, esquinas redondeadas, una sola linea,
+> centrada al 71 % de la altura. Medidas en 1080x1920: pildora 97 de alto, relleno lateral 14,6, radio 14, linea de base a 70 px del borde superior de la pildora,
+> centro de la pildora en y=1365,5. Si una cue no cabe en --maxw se parte en dos lineas (las pildoras se tocan).
+> Los cues salen de un *_cues.txt ('h:mm:ss.cc -> h:mm:ss.cc  texto', dos espacios) y el .mov es ProRes 4444 con alfa para soltar sobre Premiere.
+>   python herramientas/video/subs_pildora_mov.py --cues x_cues.txt --salida <carpeta>/V775_ES_subs.mov --dur 181.583 --fps 24 [--nombres Selvia]
+>   --png x.png --texto "you're up at 3:00am"   (una cue suelta, para comparar con un fotograma)
+> Si otro original usa otro estilo, hay que medirlo de nuevo. Cambio de cue = salto limpio. Coste: solo CPU, 0 $.
+
+Paquetes de terceros: PIL, salida_segura · Variables de entorno: ninguna · 130 líneas
+
+### `v735_qc_bloques.py`
+
+> (sin docstring)
+
+Paquetes de terceros: v735_api · Variables de entorno: ninguna · 19 líneas
+
+### `verificar_subs_cortes.py`
+
+> Verifica un .mov de subtitulos (ProRes 4444 con alfa) contra los cortes de la secuencia: saca del CANAL ALFA del propio mov los fotogramas en que cambia el texto (entra, sale o pasa a otro cue)
+> y mide la distancia de cada cambio al corte mas cercano. No mira el texto: mira lo que de verdad se ve en el render.
+> 
+> Uso (desde la raiz del repo):
+>   python herramientas/video/verificar_subs_cortes.py <subs.mov> <cortes.json> [--fps 25] [--ventana 8]
+> cortes.json = lista de segundos de los cortes (los inicios de clip de la pista de video de la secuencia de Premiere).
+> Salida: cuantos cambios caen EXACTO en un corte, cuantos a 1-2/3-6 fotogramas, y la lista de los que quedan cerca pero no en el corte (para revisar).
+
+Paquetes de terceros: numpy · Variables de entorno: ninguna · 50 líneas
 
 
 ## herramientas/voz
@@ -1356,6 +5394,33 @@ Paquetes de terceros: ninguno · Variables de entorno: ELEVENLABS_API_KEY · 28 
 > La clave se lee de ELEVENLABS_API_KEY (entorno de Windows o variable de entorno); nunca se imprime.
 
 Paquetes de terceros: ninguno · Variables de entorno: ELEVENLABS_API_KEY · 62 líneas
+
+### `muestra_voz.py`
+
+> Junta trozos de voz de varias tomas en UN wav de muestra (para clonar una voz con clonar_voz_y_vo.py).
+> 
+> Uso (desde la raiz del repo; rutas relativas al lugar desde donde se lance):
+>   python herramientas/voz/muestra_voz.py <salida.wav> <clip.mp4>:<ini>-<fin> [<clip.mp4>:<ini>-<fin> ...]
+>   p. ej.  python herramientas/voz/muestra_voz.py trabajo/videos/V569/VOICE/patricia_ref.wav trabajo/videos/V569/TAKES/T08_v1.mp4:1.7-4.3
+> Los tiempos salen de las transcripciones por palabra de la mesa (<proyecto>/_mesa_local/stt/V_T##_v#.json: 's' y 'e' de cada palabra).
+> Cada trozo se corta con 0,1 s de margen, se pasa a mono 44,1 kHz y se unen con 0,25 s de silencio. No toca nada de las tomas.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 36 líneas
+
+### `swap_voz_por_hablante.py`
+
+> Cambia la VOZ de cada hablante de una toma (Voice Changer de ElevenLabs, speech-to-speech), tramo a tramo.
+> Sirve para tomas de Seedance hechas a mano donde la voz no coincide con la del personaje, tambien cuando hablan DOS personajes en la misma toma.
+> 
+> Uso (desde la raiz del repo):
+>   python herramientas/voz/swap_voz_por_hablante.py <toma.mov|mp4> <salida.mov|mp4> --voz alias=voice_id [--voz ...] --tramo alias:ini-fin [--tramo ...] [--sin-quitar-ruido]
+>   p. ej.  ... T37.mov T37_voz.mov --voz hector=XXXX --voz patricia=YYYY --tramo hector:5.3-5.8 --tramo patricia:7.4-8.9
+> Los tramos (segundos) se sacan de la transcripcion por palabra de la mesa (<proyecto>/_mesa_local/stt/V_T##_v#.json) afinados con silencedetect.
+> Cada tramo se corta con unos ms de margen, se convierte con la voz de su alias y se coloca en su sitio; el audio ORIGINAL se silencia solo durante esos
+> tramos (el resto, ambiente incluido, se conserva). El video se copia SIN recodificar. Coste: unos 1000 creditos por minuto de audio convertido.
+> La clave se lee de ELEVENLABS_API_KEY (entorno de usuario de Windows); nunca se imprime.
+
+Paquetes de terceros: ninguno · Variables de entorno: ELEVENLABS_API_KEY · 77 líneas
 
 ### `vo_dialogo.py`
 

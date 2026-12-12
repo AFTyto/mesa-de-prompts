@@ -13,6 +13,12 @@ Opciones: --paso 0.5 (s entre fotogramas) --cols 6 --filas 3 --ancho 240 --clip 
 Las palabras se guardan en CLIPS/mapa/<T>.palabras.json (no se vuelve a pagar el STT). La clave se lee del entorno o de la variable
 de usuario ELEVENLABS_API_KEY; nunca se imprime.
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import importlib.util
 import json

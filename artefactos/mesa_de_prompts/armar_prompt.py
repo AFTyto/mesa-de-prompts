@@ -9,9 +9,16 @@ Uso (desde trabajo/videos/<Vxx>/):
   --comparar  compara con el prompt_final/prompt_es que ya tiene la tarjeta (palabras en comun, sin tocar nada).
   --escribir  guarda en la tarjeta prompt_final y prompt_armado_sha; si el director edito el prompt a mano desde el ultimo armado, NO lo pisa (usa --forzar).
 Cuando NO usarlo: el acting, el dialogo y las miradas de cada toma se escriben a mano en el spec; esto solo expande lo estable. No genera nada de pago.
+Formulas de acciones: en el spec, "formulas": [{"id", "params"}]; `--formulas` lista las que hay (formulas/acciones.json).
 Campos del spec: duracion, resumen (o intro_texto verbatim), personajes [{id, ropa}], lugar {id, anclajes} o lugar_texto, objetos, eventos, miradas, camara, emocion,
   voces {nadie:"..."} o {dialogo:[{quien, tono, frase, matiz}]} o voces_texto (verbatim), sonido, consistencia, imagen_limpia (true/false).
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import hashlib
 import json
@@ -21,6 +28,7 @@ import sys
 
 AQUI = pathlib.Path(__file__).resolve().parent
 FORMULAS = AQUI / "formulas" / "bloques.json"
+ACCIONES = AQUI / "formulas" / "acciones.json"
 ETIQ = {"objetos": "Objetos", "eventos": "Guion de eventos", "miradas": "Miradas", "camara": "Cámara", "emocion": "Emoción", "sonido": "Sonido", "consistencia": "Consistencia"}
 
 
@@ -82,6 +90,22 @@ def armar(spec, F, PER, LUG, avisos):
         raise SystemExit("el spec necesita voces (nadie | dialogo | voces_texto)")
     sec["sonido"] = f"Sonido. {spec['sonido'].strip()} {B['sin_musica_ni_texto']}"
     sec["consistencia"] = f"Consistencia. {spec['consistencia'].strip()}" + (" " + B["imagen_limpia"] if spec.get("imagen_limpia", True) else "")
+    # Recetas de acciones (formulas/acciones.json): cada una anade su texto a su seccion; los parametros salen del spec
+    if spec.get("formulas"):
+        AC = json.loads(ACCIONES.read_text(encoding="utf-8"))["formulas"]
+        for f in spec["formulas"]:
+            r = AC.get(f["id"])
+            if not r:
+                raise SystemExit(f"formula desconocida: {f['id']} (ver: armar_prompt.py --formulas)")
+            falta = [k for k in r.get("parametros", []) if k not in f.get("params", {})]
+            if falta:
+                raise SystemExit(f"la formula {f['id']} necesita los parametros: {', '.join(falta)}")
+            if r["estado"] != "validada":
+                avisos.append(f"la formula {f['id']} esta '{r['estado']}': aun no confirmada con un clip real")
+            if r.get("fuera_del_prompt"):
+                avisos.append(f"{f['id']} (fuera del prompt): {r['fuera_del_prompt']}")
+            for sk, tx in r["secciones"].items():
+                sec[sk] = sec[sk].rstrip() + " " + tx.format(**f.get("params", {}))
     texto = "\n\n".join(sec[k] for k in F["orden"])
     return texto, refs
 
@@ -102,7 +126,12 @@ def main():
     ap.add_argument("--ver", action="store_true")
     ap.add_argument("--escribir", action="store_true")
     ap.add_argument("--forzar", action="store_true")
+    ap.add_argument("--formulas", action="store_true", help="lista las formulas de acciones (id, estado, cuando) y sale")
     a = ap.parse_args()
+    if a.formulas:
+        for k, r in json.loads(ACCIONES.read_text(encoding="utf-8"))["formulas"].items():
+            print(f"{k} [{r['estado']}] {r['nombre']} | params: {', '.join(r.get('parametros', [])) or '-'} | {r['cuando']}")
+        return
     proy = pathlib.Path(".").resolve()
     sp = proy / "_mesa_local" / "specs"
     if not sp.exists():

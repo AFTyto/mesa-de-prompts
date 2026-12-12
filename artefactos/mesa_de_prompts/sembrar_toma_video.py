@@ -8,6 +8,12 @@ Lee _mesa_local/seed_video/T<nn>.json (campos: escena, quienes, complejidad (sim
 interpretacion {...}, riesgos, prompt_es, frame_inicial opcional, union opcional [44, 45] para cortes falsos que son un solo plano, extra opcional)
 y escribe _mesa_local/items/V_T<nn>.json. No pisa una tarjeta con resultados o aprobada salvo --forzar.
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import json
 import os

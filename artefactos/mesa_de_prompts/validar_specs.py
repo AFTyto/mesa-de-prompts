@@ -3,6 +3,12 @@ Comprueba: JSON valido, campos obligatorios, duracion entera 3-15, ruta, <= 6 re
 prompt sin etiquetas @ImageN / <FIRST_FRAME>, palabras que rebajan la emocion, y que cada frase de dialogo del corte aparezca en el prompt.
 Uso (desde trabajo/videos/<Vxx>/):  python <repo>\herramientas\artefactos\mesa_de_prompts\validar_specs.py
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import json
 import pathlib
 import re
@@ -13,6 +19,7 @@ mapa = {c["corte"]: c for c in json.load(open("mapa_guion_cortes.json", encoding
 CLAVES = ["quien", "emocion", "miradas", "manos", "camara", "inicio", "fin"]
 OBL = ["escena", "quienes", "complejidad", "duracion", "ruta", "refs", "interpretacion", "riesgos", "prompt_es"]
 RARAS = ["calculado", "sin llorar", "contenido", "@Image", "<FIRST_FRAME>", "<IMAGE_REF"]
+TRANSICIONES = ["fundido", "fade", "transicion", "transición", "disuelve", "disolvencia", "cross dissolve", "crossfade"]  # regla V611: sin fades ni transiciones en prompts, eso se hace en postpro
 malos, ok = 0, 0
 for p in sorted((raiz / "_mesa_local" / "seed_video").glob("T*.json")):
     m = re.fullmatch(r"T(\d+)\.json", p.name)
@@ -53,6 +60,12 @@ for p in sorted((raiz / "_mesa_local" / "seed_video").glob("T*.json")):
     for r in RARAS:
         if r.lower() in pr.lower():
             (prob if r.startswith(("@", "<")) else avisos).append(f"el prompt contiene «{r}»" if r.startswith(("@", "<")) else f"revisar que «{r}» no rebaje la emocion")
+    for t_ in TRANSICIONES:
+        if t_ in pr.lower():
+            prob.append(f"el prompt pide «{t_}»: sin fades ni transiciones en el prompt (se hace en postpro)")
+    for w_ in s.get("palabras_que_no_se_oyen", []):
+        if w_.lower() in pr.lower():
+            prob.append(f"el prompt contiene «{w_}», que el personaje no debe decir: describe el gesto, no la palabra")
     union = s.get("union") or [n]
     frases = []
     for c in union:

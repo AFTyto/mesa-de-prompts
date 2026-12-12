@@ -13,6 +13,12 @@ Uso (desde trabajo/videos/<Vxx>/):
   python .../transcribir_tomas.py --recomparar                                                     vuelve a comparar con las transcripciones ya guardadas (sin gastar)
   python .../transcribir_tomas.py --informe                                                        estado del guion completo contra los clips APROBADOS
 Lo llama el servidor de la mesa al guardar una tarjeta con un resultado nuevo (en segundo plano). Coste: ~0,001 $ por clip de 10 s. Necesita ELEVENLABS_API_KEY en .env."""
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import difflib
 import json
 import os

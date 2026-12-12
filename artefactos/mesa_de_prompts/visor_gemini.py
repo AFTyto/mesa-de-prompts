@@ -17,6 +17,12 @@ Coste: se imprimen los tokens de cada llamada; el precio depende del modelo (ver
 Seguridad de contenido: se piden los umbrales mas laxos para poder analizar escenas de pareja; si el modelo aun asi bloquea, la ficha de esa pasada queda como
 {"bloqueada": "..."} y esa toma se queda solo con la lectura de Claude y la del director.
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import base64
 import json

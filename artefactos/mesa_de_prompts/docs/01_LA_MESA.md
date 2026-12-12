@@ -54,7 +54,7 @@ Cada toma es una tarjeta con estos campos principales:
 - **Identidad y datos del original**: `titulo`, `subtitulo`, `rango` (tiempos del corte), `clip_original` (con audio), `tira`, `frame_inicial`, `final_orig`, `original_texto`, `dialogo` (nuestra línea).
 - **Plan**: `modelo`, `formato`, `complejidad`, `duracion`, `ruta` (api360 / api720 / flow720) y `ruta_motivo`, `modo_frames`.
 - **Interpretación de Claude** (`interpretacion`): quién habla, emoción, miradas, manos, cámara, cómo empieza y cómo acaba; más `riesgos` y `correcciones`.
-- **El prompt**: `prompt_es` (en español), `consideraciones` y `aditivos`. El prompt final enviado es `prompt_es` + `Consideraciones: …` + una línea por aditivo activo.
+- **El prompt**: `prompt_es` (en español), `consideraciones` y `aditivos` (en pantalla, «Extras»). El prompt final enviado es `prompt_es` + `Consideraciones: …` + una línea por extra activo: los marcados a mano y los que se añaden solos en esa fase (`aditivos_meta.py`).
 - **Referencias** (`refs`): hasta 6 imágenes, la primera es siempre el frame inicial.
 - **Resultados** (`resultados`): una entrada por clip generado (ruta, versión, estado, nota del QC automático, coste, vía api/seedance/flow).
 - **Estado**: `pendiente`, `aprobado` (prompt aprobado) o `corregir`; más `gen_estado` (generando/ok/error). La página muestra la **etapa** de cada toma: prompt aprobado pero falta clip → clip pendiente → clip aprobado → escalado.

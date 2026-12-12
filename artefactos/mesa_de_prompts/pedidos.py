@@ -2,6 +2,12 @@ r"""Mesa de prompts - lista los PEDIDOS que Anton dejo a Claude con los botones 
 Uso (desde trabajo/videos/<Vxx>/):  python <repo>\herramientas\artefactos\mesa_de_prompts\pedidos.py
 Imprime una linea por tarjeta con pedido_motor (seedance | omni), su duracion, ruta, estado del prompt y si ya tiene clip. Quien genera es Claude, a mano:
   seedance -> generar_seedance.py <id>      omni -> generar_tomas.py --ids <id>   (luego se vacia pedido_motor de la tarjeta)"""
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import json
 import pathlib
 

@@ -10,10 +10,21 @@ Uso (desde trabajo/videos/<Vxx>/):
     python ... --todo                                                                  # ignora la foto: resumen de todas las tarjetas con algo pendiente
 Primera vez (sin foto): todo cuenta como nuevo; Claude debe usar --marcar tras leerlo.
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import difflib
 import json
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import lecciones as LEC
+import preparacion as PREP
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--proyecto", default=".")
@@ -27,7 +38,22 @@ if not items.exists():
     raise SystemExit(f"{proy} no tiene _mesa_local/items (¿estas en la carpeta del proyecto?)")
 visto = {} if a.todo or not visto_p.exists() else json.loads(visto_p.read_text(encoding="utf-8"))
 
-CAMPOS = ["estado", "nota_estado", "prompt_es", "prompt_final", "consideraciones", "aditivos", "correcciones", "respuestas", "pedir_prompt", "motor_manual", "prompt_seedance", "prompt_minimax_h3"]
+CAMPOS = ["estado", "nota_estado", "prompt_es", "prompt_final", "consideraciones", "aditivos", "correcciones", "respuestas", "pedir_prompt", "motor_manual", "prompt_seedance", "prompt_minimax_h3", "reabierta", "ruta", "caras_chicas", "historial", "intencion_estado", "intenciones", "intenciones_log", "intencion_escena", "destino_elegido", "pedido_motor", "error_original"]
+
+
+def familia(nota):
+    """Etiqueta de una nota del director: familia de error y si ya habia leccion (entonces no se aplico) o falta proponerla."""
+    if not nota or LEC.IGNORAR.match(nota.strip()):
+        return ""
+    fams = LEC.clasificar(nota)
+    if not fams:
+        return " [sin familia: ¿error nuevo? propon una]"
+    db = LEC.cargar()
+    out = []
+    for f in fams[:3]:
+        l = LEC.leccion_de(db, f)
+        out.append(f"{f}: {l['id'] + ' YA EXISTIA, reescribela mas fuerte o aplicala' if l else 'SIN LECCION, propon una (lecciones.py --anadir)'}")
+    return " [" + " | ".join(out) + "]"
 
 
 def foto(d):
@@ -49,6 +75,7 @@ def palabras(a_, b_):
 
 nuevo = {}
 salida = []
+todas = PREP.cargar(items.parent.parent)
 for p in sorted(items.glob("*.json"), key=lambda x: x.name):
     try:
         d = json.loads(p.read_text(encoding="utf-8"))
@@ -78,20 +105,41 @@ for p in sorted(items.glob("*.json"), key=lambda x: x.name):
         lin.append("   PROMPT FINAL editado por el director:" + (f"\n      + {mas}" if mas else "") + (f"\n      - {menos}" if menos else ""))
     if cur["pedir_prompt"] and cur["pedir_prompt"] != prev.get("pedir_prompt"):
         lin.append("   >>> PIDE QUE GENERES EL PROMPT (escribelo en prompt_final y pon pedir_prompt a 0)")
+        av = PREP.aviso_prompt(d, todas)
+        if av:
+            lin.append("   " + av)
     for campo, nom in (("prompt_seedance", "SEEDANCE"), ("prompt_minimax_h3", "MINIMAX H3")):
         if cur[campo] != prev.get(campo):
             mas, menos = palabras(prev.get(campo), cur[campo])
             lin.append(f"   PROMPT {nom} editado por el director:" + (f"\n      + {mas}" if mas else "") + (f"\n      - {menos}" if menos else ""))
-    for k in ("motor_manual", "respuestas", "consideraciones", "aditivos", "correcciones"):
+    if cur["reabierta"] and not prev.get("reabierta"):
+        lin.append("   >>> REABIERTA: el director pidio cambios en una toma que estaba terminada (sigue marcada hasta que apruebe el clip nuevo)")
+    elif prev.get("reabierta") and not cur["reabierta"]:
+        lin.append("   reabierta cerrada: el director aprobo el clip nuevo")
+    if cur["error_original"] != prev.get("error_original") and cur["error_original"]:
+        eo = cur["error_original"]
+        lin.append(f"   ERROR DEL ORIGINAL: decision {eo.get('decision') or 'por decidir'}" + (f" · {eo.get('nota')}" if eo.get("nota") else "") + f" ({eo.get('descripcion')})")
+    for k in ("ruta", "destino_elegido", "pedido_motor", "caras_chicas", "motor_manual", "respuestas", "consideraciones", "aditivos", "correcciones"):
         if cur[k] != prev.get(k):
             lin.append(f"   {k}: {prev.get(k)!r} -> {cur[k]!r}")
+    for x in (cur["historial"] or [])[len(prev.get("historial") or []):]:
+        lin.append(f"   PEDIDO de cambio ({x.get('tipo')}{' v' + str(x['v']) if x.get('v') else ''}) [{', '.join(x.get('etq') or []) or 'sin etiqueta'}]: {x.get('nota') or '(sin nota)'}{familia(x.get('nota'))}")
+    if cur["intencion_estado"] != prev.get("intencion_estado") and cur["intencion_estado"]:
+        lin.append(f"   INTENCION: {prev.get('intencion_estado') or 'pendiente'} -> {cur['intencion_estado']}")
+    for x in (cur["intenciones_log"] or [])[len(prev.get("intenciones_log") or []):]:
+        por_actor = {(i.get("actor")): i for i in (cur["intenciones"] or [])}
+        lin.append(f"   INTENCION CORREGIDA por el director ({', '.join(x.get('tipo') or []) or 'sin tipo'}) {', '.join(x.get('campos') or [])}: {x.get('nota') or '(sin nota)'}")
+        for c in x.get("campos") or []:
+            act, campo = c.split(".", 1)
+            val = (cur["intencion_escena"] or {}).get(campo, "?") if act == "escena" else por_actor.get(act, {}).get(campo, "?")
+            lin.append(f"      {c} ahora: {val}")
     pr = {(r["path"], r["v"]): r for r in prev.get("resultados", [])}
     for r in cur["resultados"]:
         q = pr.get((r["path"], r["v"]))
         if q is None:
             lin.append(f"   resultado nuevo v{r['v']} ({r['path']}): {r['estado']}" + (f" · {r['nota']}" if r["nota"] else ""))
         elif q["estado"] != r["estado"] or q["nota"] != r["nota"]:
-            lin.append(f"   v{r['v']}: {q['estado']} -> {r['estado']}" + (f" · NOTA: {r['nota']}" if r["nota"] else ""))
+            lin.append(f"   v{r['v']}: {q['estado']} -> {r['estado']}" + (f" · NOTA: {r['nota']}{familia(r['nota'])}" if r["nota"] else ""))
     if lin:
         salida.append(cab + "\n" + "\n".join(lin))
 for k in set(visto) - set(nuevo):

@@ -100,6 +100,8 @@ Coste real no medible (la API no lo devuelve): estimar y avisar antes.
 - **La coreografía de cámara se pregunta al visor** (`--pregunta`) antes de escribir; no se supone. En T04 de V569 el spec decía «pomo a la derecha, mano derecha» y era al revés.
 - **El prompt solo se escribe cuando el director pulsa «Generar prompt»** y es el `prompt_final` editable: lo que ve el director es exactamente lo que se envía.
 
+- **Tomas de diálogo (V569, 2 dic 2026):** si una toma pierde frases, quita los tramos mudos y haz que hable mientras se mueve; si la frase la dice el personaje equivocado, fija en «Voces» quién habla primero y que el otro no habla hasta su segundo; si un objeto de la escena desaparece, declara que es visible en todos los fotogramas y no lo tapes ni acerques tanto el zoom que salga de cuadro.
+
 ## Registro de correcciones (añadir aquí cada aprendizaje)
 
 - 24 nov 2026 · T67 v1: Gerardo no se levanta, no suena arrepentido, la amante vuelve al celular → acciones físicas, voz por segmento, no suavizar emoción, fijar mirada de secundarios.

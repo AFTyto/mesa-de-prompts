@@ -1,4 +1,4 @@
-r"""Mesa de prompts - siembra la pestaña «9 · VO»: una tarjeta por cada frase de voz en off, generada con el PERSONAJE HABLANDO A CAMARA.
+r"""Mesa de prompts - siembra la fase «9 · VO»: una tarjeta por cada frase de voz en off, generada con el PERSONAJE HABLANDO A CAMARA.
 Regla de Anton (30 nov 2026): la VO no se genera «en off» (cambia el timbre); se genera con el personaje a camara, se aprueba en la pestaña VO y,
 al aprobarla, aprobados.py la deja en APROBADOS_1080/<Vxx>_T##_VO.mp4: esa VO va DETRAS de la toma T##; en edicion se usa solo su audio.
 
@@ -13,6 +13,12 @@ vo_plan.json:  {"lista": [{"toma": 27, "personaje": "COACH RICARDO", "frase": "t
 La tarjeta se clona de la plantilla (una toma ya aprobada donde ese personaje habla a camara en el mismo encuadre: fotograma inicial, refs, voz).
 Las tarjetas nacen en estado «pendiente»: Anton aprueba el prompt y dice «lanza» (generar_tomas.py --ids V_T27_VO,...). No genera nada ni gasta.
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import json
 import math

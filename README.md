@@ -54,8 +54,9 @@ La mesa avisa en la cabecera cuando hay una actualización («Nueva actualizaci�
 |---|---|
 | `artefactos/mesa_de_prompts/` | La mesa: servidor, página, scripts, plantilla de proyecto y documentación (`docs/`, empieza por `00_LEEME_PRIMERO.md`) |
 | `escalado/escalador_portable/` | Escalador 360p -> 1080p con ONNX |
-| `audio/`, `voz/`, `qc/` | Voces, separación de música, QC de transcripción contra el guion |
+| `audio/`, `voz/`, `qc/` | Voces, separación de música y de stems (demucs), QC de transcripción contra el guion |
 | `color/`, `imagen/`, `comparativa/`, `referencia/` | Color entre planos, integración de producto, comparativas, hojas del original |
-| `premiere/`, `video/`, `omni/` | Subtítulos, recodificado para edición, generación de tomas |
+| `premiere/`, `video/`, `omni/` | Subtítulos (también karaoke y cajas en .mov con alfa: subs_karaoke_mov.py, subs_cajas_mov.py, subs_original_caja_gris_mov.py, verificar_subs_cortes.py), color entre clips (igualar_color_clip.py, v735_fit_color.py, v735_pp_stats.py, v735_corte_diff.py), QC de voz por STT de tomas generadas (v735_qc_bloques.py), placa final con alfa, recodificado para edición, generación de tomas |
+| `exr/` | Placas EXR (de Premiere o Photoshop) listas para ComfyUI (relleno con Klein) y comprobación de lo generado |
 
 El índice completo de herramientas, con su uso, está en [`INDICE_HERRAMIENTAS.md`](INDICE_HERRAMIENTAS.md).

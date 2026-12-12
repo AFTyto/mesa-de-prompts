@@ -1,0 +1,64 @@
+{
+  "_leeme": "Recetas de acciones que Omni obedece (o que se intentaron). Se usan desde el spec de una toma: \"formulas\": [{\"id\": \"objeto_hacer_accion\", \"params\": {...}}]; armar_prompt.py añade cada texto a su seccion. estado: validada (funcionó en un caso real, dicho por el director) | por_validar (leccion sin confirmar con un clip real) | fallo (se probó y no sirvió; se guarda para no repetirlo). Un fallo nuevo o una validacion entra aqui, no se queda en el chat.",
+  "formulas": {
+    "objeto_hacer_accion": {
+      "nombre": "Hacer una acción con un objeto (soltar, colocar, dejar)",
+      "estado": "validada",
+      "caso": "T21 f de V565 = 10/10 (Anton, 28 nov 2026); T21 c y d: 2 de 2 a la primera",
+      "cuando": "La toma exige que alguien coloque o deje un objeto y se vea el movimiento. Omni no sabe hacerlo con solo pedirlo.",
+      "fuera_del_prompt": "Frame inicial = estado ANTERIOR a la acción (objeto aún en la mano). No añadir una sexta referencia con el estado posterior: empeoró el acting.",
+      "parametros": ["objeto", "micropasos", "destino", "orientacion", "sonido_contacto"],
+      "secciones": {
+        "objetos": "UNA {objeto}, es la única que se mueve; las demás no se mueven nunca; se queda en {destino}, nunca encima de otras ni atravesándolas, no desaparece, no flota y no se duplica. Orientación al quedar: {orientacion}.",
+        "eventos": "{micropasos} Toda la acción dura menos de dos segundos.",
+        "sonido": "{sonido_contacto}"
+      },
+      "notas": "Decir DÓNDE está el hueco libre (lado del plano, junto a qué objetos). Si el original lo tapa con el cuerpo de la actriz, copiar esa oclusión en micropasos (no se ve el instante del contacto, solo el golpe sordo). Micropasos con la mirada: bajar la mirada al objeto, llevarlo, apoyarlo (contacto), abrir los dedos, retirar la mano vacía, levantar la mirada."
+    },
+    "objeto_ya_colocado": {
+      "nombre": "El objeto ya está colocado desde el primer fotograma",
+      "estado": "validada",
+      "caso": "T21 de V565 (24 nov 2026), receta 5b; sustituida por objeto_hacer_accion salvo que esta falle",
+      "cuando": "La acción con el objeto falla aunque se reintente con más texto: no se pide la acción, se arranca en el estado posterior.",
+      "fuera_del_prompt": "Cambiar el FRAME INICIAL al estado inmediatamente posterior (objeto ya en su sitio, mano recién soltada) con un retoque de un solo cambio sobre el frame aprobado; guardar el anterior como T##_anterior_<motivo>.png.",
+      "parametros": ["objeto", "mano"],
+      "secciones": {
+        "objetos": "La {objeto} ya está colocada desde el primer fotograma y se queda quieta toda la toma; nadie la toca ni la mueve. Las manos están vacías; {mano}, abierta y relajada junto a ella."
+      },
+      "notas": "La toma arranca ya en el acting siguiente (mirar, hablar, caminar)."
+    },
+    "dialogo_quien_habla_primero": {
+      "nombre": "Fijar quién habla primero en una toma de diálogo",
+      "estado": "por_validar",
+      "caso": "Lección de V569 (2 dic 2026): una frase la decía el personaje equivocado",
+      "cuando": "Dos personajes en cuadro y la frase de uno sale en la boca del otro.",
+      "parametros": ["primero", "otro", "segundo"],
+      "secciones": {
+        "voces": "Habla primero {primero}. {otro} no habla hasta el segundo {segundo}."
+      },
+      "notas": "Pendiente de confirmar con un clip real."
+    },
+    "dialogo_habla_mientras_se_mueve": {
+      "nombre": "Sin tramos mudos: habla mientras se mueve",
+      "estado": "por_validar",
+      "caso": "Lección de V569 (2 dic 2026): una toma de diálogo perdía frases",
+      "cuando": "Una toma pierde frases porque hay tramos sin voz.",
+      "parametros": [],
+      "secciones": {
+        "eventos": "No hay tramos mudos: el diálogo empieza en el segundo 0 y la acción ocurre mientras habla."
+      },
+      "notas": "Coincide con la regla base (diálogo desde el segundo 0). Pendiente de confirmar con un clip real."
+    },
+    "objeto_visible_todo_el_plano": {
+      "nombre": "Un objeto de la escena no debe desaparecer",
+      "estado": "por_validar",
+      "caso": "Lección de V569 (2 dic 2026): un objeto de la escena desaparecía",
+      "cuando": "Un objeto de escena importante se pierde durante la toma.",
+      "parametros": ["objeto"],
+      "secciones": {
+        "objetos": "{objeto} es visible en todos los fotogramas; nadie lo tapa ni lo mueve y el encuadre no se acerca tanto que salga de cuadro."
+      },
+      "notas": "Pendiente de confirmar con un clip real."
+    }
+  }
+}

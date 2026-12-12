@@ -6,6 +6,12 @@ Uso (desde trabajo/videos/<Vxx>/, con cortes_premiere.json y mapa_guion_cortes.j
         --aprobados T08:4 --descartar-v 1 --prompts 1=prompt_paquete.txt 2=prompt_paquete_t08.txt 4=prompt_paquete_t08_v4.txt
 Lee TOMAS/LIMPIOS/T<nn>_limpio_v<v>.png y TOMAS/PAQUETE/T<nn>_paq_v<v>.png. Fotograma original: STILLS/inicios/T<nn>.jpg.
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import json
 import pathlib

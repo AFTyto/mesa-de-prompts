@@ -14,6 +14,9 @@
     "voces_cierre_dialogo": {"texto": "La misma voz de cada uno de principio a fin; el que no habla tiene la boca cerrada.", "origen": "V569 T02", "estado": "sin_evaluar"},
     "voces_nadie": {"texto": "Nadie habla. {detalle}", "origen": "V569 T03-T04", "estado": "sin_evaluar"},
     "sin_musica_ni_texto": {"texto": "Sin música, sin narración, sin subtítulos y sin texto en pantalla.", "origen": "V569 T01-T04", "estado": "sin_evaluar"},
+    "habla_natural": {"texto": "Habla natural y fluida, sin pausas largas entre frases; ninguna pausa dura más de un segundo.", "origen": "V735 (pausas de 4 s)", "estado": "sin_evaluar"},
+    "paquete_integracion": {"texto": "El paquete de Selvia debe verse integrado en la escena y no pegado: el mismo enfoque que el objeto que está a su misma distancia (si ese objeto sale desenfocado, el paquete también), la misma luz y la misma sombra de la escena, volumen y arrugas del plástico mate; nunca nítido sobre un fondo desenfocado ni con aspecto de pegatina. Tamaño real de 15 x 25 cm.", "origen": "V611 (regla de Anton 4 dic)", "estado": "sin_evaluar"},
+    "sin_transiciones": {"texto": "Toma plana y continua, sin fundidos, sin transiciones y sin efectos de montaje.", "origen": "V611 (regla de Anton 4 dic)", "estado": "sin_evaluar"},
     "imagen_limpia": {"texto": "Imagen limpia, sin letras ni rótulos.", "origen": "V569 T02-T04", "estado": "sin_evaluar"}
   },
   "numeros": {"1": "un", "2": "dos", "3": "tres", "4": "cuatro"}

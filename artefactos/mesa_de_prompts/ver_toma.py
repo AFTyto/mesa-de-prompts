@@ -9,6 +9,12 @@ Uso (desde trabajo/videos/<Vxx>/):
   --interpretacion  imprime la interpretacion antigua (quien/emocion/miradas/manos/camara/inicio/fin) aunque la tarjeta tenga preguntas.
 Cuando NO usarlo: para el historial de intentos usa intentos.py; para el plano completo del proyecto usa resumen_planos.py. No modifica nada.
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import json
 import pathlib
@@ -21,6 +27,8 @@ def corto(t, n):
 
 
 def etapa(it):
+    if it.get("reabierta"):
+        return "REABIERTA (pediste cambios; clip nuevo sin aprobar)"
     rs = it.get("resultados") or []
     if any(r.get("estado") == "aprobado" for r in rs):
         return "clip aprobado"
@@ -48,6 +56,15 @@ def ver(proy, t, a):
         print(f"  dialogo: {corto(' / '.join(it['dialogo']), 260)}")
     if it.get("ficha_ia"):
         print(f"  FICHA IA: {corto(it['ficha_ia'], 1400)}")
+    if it.get("intenciones"):
+        print(f"  INTENCION [{it.get('intencion_estado') or 'pendiente'}]" + (f" · DUDA: {corto(it['intencion_duda'], 200)}" if it.get("intencion_duda") else ""))
+        e = it.get("intencion_escena") or {}
+        if e:
+            print(f"    ESCENA: pasa {corto(e.get('que_pasa'), 120)} | sirve {corto(e.get('para_que'), 100)} | tono {corto(e.get('tono'), 80)}")
+        for x in it["intenciones"]:
+            print(f"    {x.get('actor')}: quiere {corto(x.get('quiere'), 80)} | siente {corto(x.get('siente'), 80)} | hace {corto(x.get('hace'), 80)} | cambia {corto(x.get('cambia'), 60)}")
+        for x in (it.get("intenciones_log") or [])[-3:]:
+            print(f"    corregida ({', '.join(x.get('tipo') or []) or 'sin tipo'}): {', '.join(x.get('campos') or [])} · {corto(x.get('nota'), 120)}")
     pr, rp = it.get("preguntas") or [], it.get("respuestas") or {}
     for q in pr:
         print(f"  P {q['id']}: {corto(q['q'], 180)}\n    R: {corto(rp.get(q['id']), 220) or '(sin responder)'}")

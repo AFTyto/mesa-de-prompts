@@ -11,6 +11,12 @@ Uso (desde trabajo/videos/<Vxx>/):
     python <repo>\herramientas\artefactos\mesa_de_prompts\reunir_aprobadas.py --mesa _mesa [--fase swapA]
         [--patron "TOMAS/A/{t}_A_v{v}.png"] [--destino TOMAS/APROBADAS]
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import json
 import pathlib

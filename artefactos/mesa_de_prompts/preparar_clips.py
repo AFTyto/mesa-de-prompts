@@ -6,6 +6,12 @@ r"""Mesa de prompts - prepara, por cada corte del original, lo que necesita la f
 Uso (desde trabajo/videos/<Vxx>/, con cortes_premiere.json y REF/<video>.mp4):
     python <repo>\herramientas\artefactos\mesa_de_prompts\preparar_clips.py --video REF\V565_Reference.mp4 [--solo 67 68]
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import json
 import pathlib

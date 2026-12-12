@@ -8,6 +8,12 @@ Uso (desde trabajo/videos/<Vxx>/):
   --solo-escritura  guarda el fichero sin imprimir. --desde/--hasta  recorta el rango impreso (el fichero siempre lleva todas).
 Cuando NO usarlo: para ver una toma concreta (ver_toma.py) ni para el historial de reintentos (intentos.py). No modifica las tarjetas ni genera nada.
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import json
 import pathlib
@@ -26,6 +32,8 @@ def num(t):
 
 
 def etapa(it):
+    if it.get("reabierta"):
+        return "REABIERTA (cambios pedidos en toma terminada)"
     rs = it.get("resultados") or []
     if any(r.get("estado") == "aprobado" for r in rs):
         return "CLIP OK"

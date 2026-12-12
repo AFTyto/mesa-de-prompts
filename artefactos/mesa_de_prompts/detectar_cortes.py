@@ -6,6 +6,12 @@ Uso (desde trabajo/videos/<Vxx>/):
 Sin dependencias (solo ffmpeg/ffprobe en el PATH). Revisa el resultado con una hoja de contactos: los cortes falsos (zoom,
 movimiento fuerte) se descartan editando cortes_premiere.json.
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import json
 import pathlib

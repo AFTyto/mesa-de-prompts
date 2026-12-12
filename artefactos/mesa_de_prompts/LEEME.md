@@ -4,7 +4,7 @@
 > las reglas y el caso T21. Este LEEME es el histórico de la mesa; `docs/` es lo vigente. Para llevarla a otra PC: `empaquetar_mesa.py`, `verificar_instalacion.py` y `plantilla_proyecto/`.
 
 Artefacto propio de Anton para el drama: por pieza se ve el original a clonar, el prompt en español
-(editable), consideraciones y aditivos; se aprueba el prompt y luego cada resultado.
+(editable), consideraciones y extras (antes «aditivos»); se aprueba el prompt y luego cada resultado.
 
 - **NORMA DEL FLUJO: `FLUJO_MESA.md`** (25 nov 2026, respuestas de Anton al cerrar V565) y **cómo se escribe cada prompt: `REGLAS_PROMPT_OMNI.md`**. Leer ambos antes de empezar un drama. Sin lanzador automático ni topes de gasto (la cabecera solo informa); herramientas añadidas: `generar_tomas.py`, `generar_seedance.py`, `pedidos.py`, `aprobados.py`.
 - **DESDE EL 24 NOV 2026 LA MESA ES LOCAL** (regla de Anton, sin discusión: la nube de claude.ai tiene tope de 256 MiB y no sirve
@@ -33,7 +33,7 @@ Artefacto propio de Anton para el drama: por pieza se ve el original a clonar, e
 - Campos de `items`: `fase, orden, titulo, subtitulo, modelo, formato, depende, estado
   (pendiente|aprobado|corregir), nota_estado, consideraciones, aditivos[ids], refs[{path,nota}],
   resultados[{path,estado,nota}], prompt_es`.
-- Prompt final enviado = `prompt_es` + `Consideraciones: ...` + aditivos activos (una línea cada uno).
+- Prompt final enviado = `prompt_es` + `Consideraciones: ...` + extras activos (una línea cada uno: los marcados a mano y los automáticos de la fase, `aditivos_meta.py`).
 - Imágenes con Nano Banana 2.1. Los resultados se añaden a `resultados` y se publican como ficheros
   junto a la página (`res/...`).
 - Resultados: `{path, v, origen (prompt|retoque), de (versión base), estado, nota, prompt}`. Cada
@@ -47,7 +47,7 @@ Artefacto propio de Anton para el drama: por pieza se ve el original a clonar, e
    cambiar a la persona se cambia el prompt y se genera desde cero.
 3. Imágenes siempre con Nano Banana 2.1. Cada resultado nuevo se mira antes de enseñarlo y se
    cuenta el coste en el resumen.
-4. Aditivos que contradicen el prompt (p. ej. "ropa idéntica" cuando el vestido cambia) no se envían y se avisa.
+4. Extras (aditivos) que contradicen el prompt (p. ej. "ropa idéntica" cuando el vestido cambia) no se envían y se avisa.
 5. «Consideraciones» es solo lo que se envía al modelo; las notas internas van en subtítulo o en la ficha.
 6. Al cerrar cada fase o gate se pregunta a Anton si funcionó y si hay mejoras.
 7. Las herramientas son un repo propio (`herramientas/`), no parte del git de `creative`.
@@ -55,7 +55,7 @@ Artefacto propio de Anton para el drama: por pieza se ve el original a clonar, e
 8. Herramientas de apoyo (en esta carpeta): `construir_jobs.py` arma el jobs.json con el prompt exacto de la mesa
    (aborta si el prompt no está aprobado); `resultados_a_mesa.py` prepara los JSON de resultados para subirlos con
    ArtifactData `file_path`. Ojo: pasarle la clave del jobs correcta, o sobrescribe resultados con datos viejos.
-9. Pestaña "Pruebas (fuera del flujo)" para ensayos que no tocan lo aprobado. Una fase puede ser de texto (p. ej. Voces):
+9. Fase "Pruebas (fuera del flujo)" para ensayos que no tocan lo aprobado. Una fase puede ser de texto (p. ej. Voces):
    sin imágenes, el prompt es la frase que se pega en las tomas.
 10. Cuando una referencia completa ancla el cuerpo o la edad, se pasa solo la cara recortada y el resto se pide por prompt.
 

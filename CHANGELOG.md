@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.1.4 - flujo cerrado, registro de uso y errores evitables
+- **Flujo cerrado por escenas:** `arco_gemini.py` lee el vídeo original una vez (escenas, lados, insertos, errores heredados) y `escenas.py` siembra los escenarios; compuerta «toma lista para prompt» y toma piloto por escena (`preparacion.py`); lecciones de prompt por familia con balance de errores (`lecciones.py`, `contexto_toma.py`); `formulas/acciones.json` y `formulas/lecciones.json`.
+- **Registro de uso** (`uso_log.py`, `uso_informe.py`): clics, guardados, errores y notas (F8 o botón Nota) en `_mesa_local/uso/uso.jsonl`, para ver qué sobra y qué falta. Informe por proyecto con tiempo, acciones, ciclos de corrección y coste del chat.
+- **Barra superior fija:** proyecto, menú de fases con el estado de cada una (flechas y teclado), `● Conectada` (avisa si el servidor cae), Nota, tema y `⏻ Apagar` (cierra la mesa y sus procesos hijos). Filtros y modos de la fase de vídeo en una segunda fila. Probada a 960 px.
+- **Extras (antes aditivos):** sección plegada en cada tarjeta; las frases de uso casi fijo se añaden solas según la fase (`aditivos_meta.py`) y se quitan por tarjeta. El prompt que se ve es el que se envía (`generar_tomas.py`, `construir_jobs.py`, `preparar_manuales.py`).
+- **Mejoras de revisión:** aprobar o pedir cambios con un filtro activo pasa a la siguiente pieza del filtro; el audio de la generación suena por defecto; «Copiar prompt completo» (duración, formato, resolución, audio y referencias) para generar a mano.
+- **Límites contra gasto y errores repetidos:** `generar_tomas.py` no lanza la tercera tirada sin aprobar sin `--otra-estrategia`, rechaza una resolución distinta de la ruta de la tarjeta sin `--forzar-res` y se detiene con `_mesa_local/STOP`. Las lecciones nuevas son de ámbito `proyecto` salvo `--ambito regla`.
+- **Validadores y bloques de prompt:** `validar_specs.py` rechaza fades, transiciones y palabras que el personaje no debe decir; bloques `habla_natural`, `paquete_integracion` y `sin_transiciones`; `imagen/nkd_klein3_generar.py` rechaza cajas con la proporción del objeto equivocada.
+- **No sobrescribir:** `_comun/salida_segura.py` en las herramientas de subtítulos y overlays (guardan `_v2`, `_v3`). `subs_karaoke_mov.py` avisa de que la entrega va en cajas.
+- **Herramientas nuevas:** subtítulos en cajas, caja gris y píldora (`video/subs_*_mov.py`), `rotulo_oferta_mov.py`, `placa_final_alfa.py`, `paquete_estandar.py`, flujos Klein/NKD (`imagen/`), `audio/separar_stems_demucs.py`, `identificar_musica_shazam.py`, `sfx_desde_lista.py`, `bucle_edicion_nb.py`, `igualar_color_clip.py`, `paquete_parche_clip.py`, `exr/`. Los scripts de un solo lote de V735 pasan a `_archivo/V735/`.
+- Documentación al día (`FLUJO_MESA.md`, `CLAUDE_MESA.md`, `LEEME.md`, `docs/`), catálogo de scripts regenerado y lista de mejoras pendientes en `docs/MEJORAS_V611.md`.
+
 ## 0.1.3 - motores a mano y retoques de la mesa
 - Motores a mano seleccionables por tarjeta (selector «A mano (Magnific web, sin API)»): **Seedance 2.5** y **Minimax H3**. Cada uno tiene su propio prompt editable (`prompt_seedance`, `prompt_minimax_h3`), duración sugerida e imágenes en orden de referencia, y el clip subido entra «por revisar» con el motor anotado.
 - Nueva biblioteca por modelo en `formulas/modelos/` (`seedance_2_5.json`, `minimax_h3.json`): estructura, sintaxis de referencias, diálogo y audio, tiempos, cámara, qué evitar y plantilla. Son guías de terceros, marcadas `sin_evaluar` hasta confirmarlas con clips reales.

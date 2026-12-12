@@ -16,7 +16,14 @@ Uso (desde trabajo/videos/<Vxx>/):
 
 Local de Anton: no se commitea (herramientas/ esta excluida de git).
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
+import aditivos_meta as AM
 import json
 import pathlib
 import sys
@@ -34,7 +41,8 @@ def main():
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     mesa = pathlib.Path(a.mesa)
-    adit = {x["id"]: x["texto"] for x in cargar(mesa / "config" / "aditivos.json")["lista"]}
+    lista_ad = AM.cargar(mesa / "config")
+    adit = {x["id"]: x["texto"] for x in lista_ad}
     spec = json.loads(pathlib.Path(a.spec).read_text(encoding="utf-8"))
     jobs = []
     for s in spec:
@@ -49,7 +57,7 @@ def main():
             p += "\n\nConsideraciones: " + it["consideraciones"].strip()
         omit = set(s.get("sin_aditivos", []))
         lineas = []
-        for aid in it.get("aditivos", []):
+        for aid in AM.ids_de(it, lista_ad):
             if aid in omit:
                 print(f"AVISO {s['id']}: aditivo {aid} no se envia ({adit.get(aid)})")
                 continue

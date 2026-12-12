@@ -1,0 +1,249 @@
+{
+ "nota": "Lecciones de prompt sacadas de las notas del director (V565, V569, V623, 3 dic 2026). 'activa' = ya era regla de Anton; 'por_validar' = propuesta de Claude hasta que Anton la confirme. Gestionar con lecciones.py.",
+ "lecciones": [
+  {
+   "id": "L01",
+   "familia": "fondo",
+   "titulo": "El escenario manda por escena, el encuadre lo manda el original",
+   "regla": "Toda toma de la misma ESCENA (mismo espacio y tiempo) usa el escenario aprobado de la escena (ancla) y su luz; el encuadre cambia según el original (más cerrado, otra profundidad de campo) pero el espacio es el mismo. Un contraplano que enseña otro lado se aprueba una vez como lado de la escena y las demás tomas de ese lado lo reutilizan. No inventes escenario.",
+   "aplica": [
+    "general",
+    "swap",
+    "limpios",
+    "escenarios"
+   ],
+   "estado": "por_validar",
+   "desde": "2026-12-03",
+   "veces": 10,
+   "ultima_vez": "2026-12-03"
+  },
+  {
+   "id": "L02",
+   "familia": "atrezzo",
+   "titulo": "Lista cerrada de objetos en cuadro",
+   "regla": "Escribe qué objetos hay en cuadro y cuáles NO (un solo vaso térmico, sin mesa ni vela si están de pie). El personaje de fondo que sobra sale del cuadro y no vuelve; lo que debe seguir en cuadro (paquetes en la mesa) se nombra y no se deja «entre» otros objetos.",
+   "aplica": [
+    "general",
+    "swap",
+    "limpios",
+    "escenarios"
+   ],
+   "estado": "por_validar",
+   "desde": "2026-12-03",
+   "veces": 17,
+   "ultima_vez": "2026-12-01"
+  },
+  {
+   "id": "L03",
+   "familia": "paquete",
+   "titulo": "Paquete grande, intacto e integrado",
+   "regla": "El paquete es lo más importante: grande (~2/3 del cuadro si va en mano), mismo enfoque que su entorno, intacto (18 EN 1 legible, bolsa cortada arriba como en la v1 aprobada) y con el estado de la toma vecina aprobada («estándar de oro»). Si en el frame se mueve, busca otro frame donde esté quieto y anima desde ahí.",
+   "aplica": [
+    "paquete"
+   ],
+   "estado": "por_validar",
+   "desde": "2026-12-03",
+   "veces": 10,
+   "ultima_vez": "2026-11-30"
+  },
+  {
+   "id": "L04",
+   "familia": "emocion",
+   "titulo": "Una emoción constante desde el segundo 0",
+   "regla": "Nombra la emoción y su intensidad en la primera frase y repítela con verbos físicos (acercarse rápido, gritar, voz rasposa). Sin escalada: «siempre enojado, siempre rojo» no parte de normal. Súplica o arrepentimiento: de pie, mirándola, sin sonar fingido.",
+   "aplica": [
+    "dialogo",
+    "general"
+   ],
+   "estado": "activa",
+   "desde": "2026-12-03",
+   "veces": 9,
+   "ultima_vez": "2026-11-25"
+  },
+  {
+   "id": "L05",
+   "familia": "accion_dialogo",
+   "titulo": "La acción ocurre mientras habla",
+   "regla": "Nunca acción y luego diálogo: el diálogo empieza en el segundo 0 y la acción va durante la frase. Sin pausas de 1 s o más; si se pide pausa, di su duración real. Ritmo del original; si el director dice lento o rápido, marca palabras por segundo.",
+   "aplica": [
+    "dialogo"
+   ],
+   "estado": "activa",
+   "desde": "2026-12-03",
+   "veces": 15,
+   "ultima_vez": "2026-12-02"
+  },
+  {
+   "id": "L06",
+   "familia": "pose_inicial",
+   "titulo": "Describe el segundo 0 como el original",
+   "regla": "Pose exacta de inicio (cuánto se inclina, qué tiene en las manos, quién ya está en cuadro). Nadie aparece de la nada: los presentes desde el inicio se nombran con su posición. Si el clip arranca a mitad de acción, dilo («comienza ya inclinado hacia delante»).",
+   "aplica": [
+    "general"
+   ],
+   "estado": "por_validar",
+   "desde": "2026-12-03",
+   "veces": 9,
+   "ultima_vez": "2026-12-01"
+  },
+  {
+   "id": "L07",
+   "familia": "audio",
+   "titulo": "Cierre de audio y frases completas",
+   "regla": "Diálogo terminado antes de 10,5 s en clips de 12 s y «silencio al final, sin más frases». Si faltan frases, alarga el clip y evita tramos mudos largos (Omni se las come: que hable mientras se mueve). El sobrante, solo al final, nunca a mitad. Misma voz de principio a fin, «sin subtítulos, letras ni texto» y cada frase con su hablante.",
+   "aplica": [
+    "dialogo"
+   ],
+   "estado": "por_validar",
+   "desde": "2026-12-03",
+   "veces": 18,
+   "ultima_vez": "2026-12-03"
+  },
+  {
+   "id": "L08",
+   "familia": "mirada",
+   "titulo": "Mirada y lados del plano",
+   "regla": "Izquierda/derecha siempre del plano. Di hacia dónde mira cada actor al inicio y al final («mira hacia dentro del plano») y nadie termina mirando a cámara.",
+   "aplica": [
+    "general",
+    "swap"
+   ],
+   "estado": "activa",
+   "desde": "2026-12-03",
+   "veces": 7,
+   "ultima_vez": "2026-12-01"
+  },
+  {
+   "id": "L09",
+   "familia": "camara",
+   "titulo": "Cámara concreta, no inventada",
+   "regla": "Una línea clara de cámara (zoom muy leve, sigue el movimiento, cámara en mano). Plano secuencia = «sin cortes, una sola toma continua» y por qué lado sale cada uno. Si falla dos veces, pasa a Seedance a mano o rehaz el frame; no insistas con el prompt.",
+   "aplica": [
+    "camara"
+   ],
+   "estado": "por_validar",
+   "desde": "2026-12-03",
+   "veces": 7,
+   "ultima_vez": "2026-12-01"
+  },
+  {
+   "id": "L10",
+   "familia": "interaccion_objeto",
+   "titulo": "Interacción con objetos: receta T21",
+   "regla": "Frame inicial YA en el estado posterior, micropasos, lugar del objeto en el plano y tapar el apoyo con el cuerpo como en el original (docs/07_CASO_T21.md). Sin eso el objeto desaparece o lo tira.",
+   "aplica": [
+    "objeto"
+   ],
+   "estado": "activa",
+   "desde": "2026-12-03",
+   "veces": 10,
+   "ultima_vez": "2026-11-30"
+  },
+  {
+   "id": "L11",
+   "familia": "identidad",
+   "titulo": "Cuerpo y cara como la hoja aprobada",
+   "regla": "Personaje igual que su hoja aprobada; «panza» = torso grueso sin cintura, nunca embarazada; cada personaje con ropa distinta; desinflada = más joven, piel lisa, sin ojeras.",
+   "aplica": [
+    "hojas",
+    "retratos",
+    "swap"
+   ],
+   "estado": "activa",
+   "desde": "2026-12-03",
+   "veces": 12,
+   "ultima_vez": "2026-11-25"
+  },
+  {
+   "id": "L12",
+   "familia": "swap",
+   "titulo": "El swap copia la referencia aprobada",
+   "regla": "Copia de la referencia aprobada todo lo que lleva (cara roja, color, foco), con el desenfoque que corresponde a su distancia; usa su frame, no uno nuevo. Un paquete de fondo mejor borroso que mal escrito.",
+   "aplica": [
+    "swap"
+   ],
+   "estado": "por_validar",
+   "desde": "2026-12-03",
+   "veces": 7,
+   "ultima_vez": "2026-12-01"
+  },
+  {
+   "id": "L13",
+   "familia": "moderacion",
+   "titulo": "Moderación: cambia el frame, no insistas",
+   "regla": "Si bloquea: mujer adulta sin nombre propio, «en el cuarto» en vez de «en la cama», camiseta o pijama. Tras dos bloqueos, otro frame, no otro prompt igual.",
+   "aplica": [
+    "general",
+    "swap",
+    "retratos"
+   ],
+   "estado": "por_validar",
+   "desde": "2026-12-03",
+   "veces": 0
+  },
+  {
+   "id": "L14",
+   "familia": "interpretacion",
+   "titulo": "La intención aprobada manda",
+   "regla": "No inventes la emoción: sale de la intención de la escena y de cada actor aprobada por el director (esposo amoroso que apoya, no enojado; culpa contenida, no gritos). Si cambia la lectura, reescribe desde la intención.",
+   "aplica": [
+    "general"
+   ],
+   "estado": "por_validar",
+   "desde": "2026-12-03",
+   "veces": 4,
+   "ultima_vez": "2026-11-23"
+  },
+  {
+   "id": "L15",
+   "familia": "frame_base",
+   "titulo": "Si el acting no cambia, cambia el frame",
+   "regla": "Tras dos intentos con prompts distintos y el mismo fallo de acting, el problema es el frame inicial: propón rehacerlo (p. ej. el gesto correcto ya en el frame) en vez de otro prompt.",
+   "aplica": [
+    "general"
+   ],
+   "estado": "por_validar",
+   "desde": "2026-12-03",
+   "veces": 3,
+   "ultima_vez": "2026-12-01"
+  },
+  {
+   "id": "L16",
+   "familia": "continuidad",
+   "titulo": "La toma dependiente copia a la aprobada",
+   "regla": "Si una toma es la misma escena que otra ya aprobada, copia su orden, objetos y colocación (cita su id y su estado) y compara con ella antes de entregar.",
+   "aplica": [
+    "general"
+   ],
+   "estado": "por_validar",
+   "desde": "2026-12-03",
+   "veces": 5,
+   "ultima_vez": ""
+  },
+  {
+   "id": "L17",
+   "familia": "repetir_aprobado",
+   "titulo": "Repetir lo que ya salió perfecto",
+   "regla": "Si un clip salió perfecto (hook 1), la variante repite ese acting y solo cambia el diálogo o la palabra del hook; no reinventes.",
+   "aplica": [
+    "dialogo"
+   ],
+   "estado": "por_validar",
+   "desde": "2026-12-03",
+   "veces": 1,
+   "ultima_vez": "2026-11-25"
+  },
+  {
+   "id": "L18",
+   "familia": "error_original",
+   "titulo": "Errores heredados del original: decide el director",
+   "regla": "Si la toma lleva un ERROR DEL ORIGINAL (contexto_toma.py lo muestra con la decisión del director): corregir = escribe el prompt como la escena, no como el original; ignorar = clona tal cual; sin decisión = no escribas, pregunta. Una nota «el fallo viene del original» no es error nuestro.",
+   "aplica": [
+    "general"
+   ],
+   "estado": "por_validar",
+   "desde": "2026-12-03",
+   "veces": 0
+  }
+ ]
+}

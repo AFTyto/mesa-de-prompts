@@ -7,6 +7,12 @@ Sin --prompt-archivo usa el prompt_es de la tarjeta; sin --refs usa las refs de 
 Genera con `node seedance.mjs` (skill ia-drama; endpoint /v1/ai/video/seedance-2-5-pro-<res>; clave MAGNIFIC_API_KEY del .env, nunca se imprime), baja el MP4 a TAKES/<T>_sd_v<N>.mp4,
 saca los tiempos de palabra (palabras_toma.py), y anade el resultado a la tarjeta (via seedance, estado pendiente) por la API de la mesa.
 Coste de referencia medido el 19 oct 2026: 1080p = 8.105 creditos por clip de 10 s (~$0,97/s); 720p y 480p cuestan menos. La API no devuelve el coste: se estima por segundo."""
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import datetime
 import json

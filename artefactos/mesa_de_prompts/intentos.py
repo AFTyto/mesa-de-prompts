@@ -11,6 +11,12 @@ Uso (desde trabajo/videos/<Vxx>/):
 Categorias de fallo (lista cerrada): objeto, mirada, voz, camara, corte, continuidad, moderacion, texto, acting, producto, otro.
 Cuando NO usarlo: para ver el clip o el prompt completo (abre la tarjeta o el resultado). No genera nada ni gasta.
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import json
 import pathlib

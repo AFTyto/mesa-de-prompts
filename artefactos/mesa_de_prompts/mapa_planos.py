@@ -6,6 +6,12 @@ Uso (desde trabajo/videos/<Vxx>/, con cortes_premiere.json, mapa_guion_cortes.js
 Escribe MAPA_PLANOS.html (se ve en http://127.0.0.1:8765/MAPA_PLANOS.html con la mesa abierta) y mapa_planos.json.
 Miniaturas en _mesa_local/media/thumbs/ (los originales no se tocan).
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
 import html
 import json

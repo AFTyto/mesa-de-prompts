@@ -15,6 +15,12 @@ Lo llama el servidor de la mesa tras guardar una tarjeta V_T## y se puede lanzar
   python <repo>\herramientas\artefactos\mesa_de_prompts\aprobados.py --todo        (revisa todas las tarjetas)
   python <repo>\herramientas\artefactos\mesa_de_prompts\aprobados.py V_T05          (una)
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import json
 import os
 import pathlib
@@ -155,7 +161,8 @@ def _sincronizar(proy, item_id, servidor, marca):
         esc = r.get("escalado")
         if esc and (proy / esc).exists():
             fuente = proy / esc
-        elif _ancho(src) >= 1080:
+        elif _ancho(src) >= 1080 or (proy / "_mesa_local" / "config" / "sin_escalar.flag").exists():
+            # proyecto «sin escalar» (V786: se trabaja y se entrega a 720p): el clip pasa tal cual, sin Nomos
             fuente = src
         else:
             marca("Escalando a 1080 (Nomos; tarda unos minutos)")

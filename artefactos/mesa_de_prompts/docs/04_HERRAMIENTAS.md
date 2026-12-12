@@ -29,7 +29,7 @@ Todos se lanzan **desde la carpeta del proyecto**: `python ..\..\..\herramientas
 
 ## C. Audio y voz
 
-- `audio/`: `aislar_voz.py` (quita ruido y voces de fondo), `alinear_musica.py`, `separar_musica.py` (aísla la música de un vídeo; usa un entorno aparte `trabajo/_tools/venv_demucs`), `unir_trozos.py`.
+- `audio/`: `aislar_voz.py` (quita ruido y voces de fondo), `alinear_musica.py`, `separar_musica.py` (aísla la música de un vídeo; usa un entorno aparte `trabajo/_tools/venv_demucs`), `separar_stems_demucs.py` (los 4 stems de demucs y dos mezclas de música, A sin batería y B con ella, para elegir de oído), `unir_trozos.py`.
 - `voz/`: `cambiar_voz.py` (voice changer de ElevenLabs conservando el tiempo), `clonar_voz_y_vo.py`, `vo_dialogo.py` y `vo_dialogue.py` (voz en off con Text to Dialogue).
 - `qc/`: `qc_stt_tomas.py`, `stt_una_toma.py`, `stt_palabras.py`, `guion_vs_audio.py` (comparan la voz con la frase esperada).
 
@@ -67,6 +67,13 @@ Pensadas para el flujo de Anton con Premiere (transcripción exportada en JSON).
 
 `subs_por_sentido.py` (SRT cortando por sentido desde una transcripción de Premiere), `subs_desde_transcripcion.py`, `generar_srt_subs.py`, `subs_karaoke_mov.py`, `aplicar_correcciones_srt.py`,
 `comprobar_segmentacion_srt.py` (comprueba un SRT contra la guía de segmentación), `volcar_transcripcion.py`, `extraer_vo_audio.py`, `resumir_json.py`.
+
+## I2. Placa final, subtítulos karaoke y placas EXR
+
+- `video/placa_final_alfa.py`: placa de cierre (título de marca, tres cajas con check, CTA neón y flechas) en .mov ProRes 4444 con alfa, 1080x1920 a 25 fps; clon de la de V569 con copy de Selvia, copy editable por JSON.
+- `video/subs_karaoke_mov.py`: subtítulos karaoke (palabra que suena en amarillo) en .mov con alfa desde el guion (`PERSONAJE: frase`) y la transcripción por palabra; manda el guion sobre el transcriptor (marcas y cifras) y avisa de lo que no suena.
+- `video/recodificar_edicion.py`: recodifica `APROBADOS_1080` para editar en Premiere (un fotograma clave cada 12 y tope de bitrate). Cierra Premiere antes.
+- `exr/`: `placa_a_comfy.py` (placa EXR a lienzo float32 + máscara para ComfyUI) y `compara_generado.py` (qué tocó el relleno de la placa). Instala OpenImageIO solo en `exr/_libs/` (fuera de git).
 
 ## J. Utilidades
 

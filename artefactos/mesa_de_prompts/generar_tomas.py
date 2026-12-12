@@ -1,7 +1,7 @@
 r"""Mesa de prompts - GENERADOR MANUAL de tomas de video (fase 8).
 
 Lo lanza Claude a mano, una tanda cada vez; no hay proceso vigilando ni boton en la mesa (Anton quito el lanzador automatico el 24 nov 2026).
-Genera con Omni (API, 360p) las tarjetas V_T## indicadas EN ESE ORDEN, de 2 en 2, pasa el QC (qc.py) y registra cada clip como resultado nuevo
+Genera con Omni (API; 360p, o 720p si la ruta de la tarjeta es api720: paquete de Selvia o caras chicas) las tarjetas V_T## indicadas EN ESE ORDEN, de 2 en 2, pasa el QC (qc.py) y registra cada clip como resultado nuevo
 (pendiente de la aprobacion de Anton). Se detiene al llegar al tope diario de peticiones (cuota de Omni 1.2 Tier 1 = 40) o de gasto. Sin reintentos.
 Solo genera tarjetas con estado «aprobado» y ruta api360. Una tarjeta ya generada con el mismo prompt (huella) se salta, salvo --rehacer.
 
@@ -9,7 +9,14 @@ Uso (desde trabajo/videos/<Vxx>/):
   python <repo>\herramientas\artefactos\mesa_de_prompts\generar_tomas.py --ids V_T05,V_T06 [--rehacer] [--tope 40] [--tope-usd 15] [--concurrencia 2]
 Las claves se leen de .env (Gemini) y de la variable de usuario ELEVENLABS_API_KEY al usarlas; nunca se imprimen.
 """
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import argparse
+import aditivos_meta as AM
 import concurrent.futures as cf
 import datetime
 import hashlib
@@ -30,15 +37,25 @@ ap.add_argument("--servidor", default="http://127.0.0.1:8765")
 ap.add_argument("--ids", required=True, help="V_T05,V_T06,...")
 ap.add_argument("--rehacer", action="store_true", help="genera aunque la huella ya este lanzada (version nueva)")
 ap.add_argument("--tope", type=int, default=100000, help="sin tope por defecto (decision de Anton, 25 nov 2026: solo se informa del gasto en la cabecera de la mesa)")
+ap.add_argument("--forzar-res", action="store_true", help="permite --res distinta de la ruta de la tarjeta (por defecto se rechaza: la resolucion la fija la ruta)")
+ap.add_argument("--otra-estrategia", action="store_true", help="permite lanzar una tercera tirada de una toma con 2 resultados sin aprobar (antes hay que decidir con Anton un cambio de estrategia)")
 ap.add_argument("--tope-usd", type=float, default=1e9)
 ap.add_argument("--concurrencia", type=int, default=2)
+ap.add_argument("--res", default="auto", choices=["auto", "360p", "720p"], help="auto (por defecto): cada tarjeta usa la resolucion de su ruta (api360 -> 360p, api720 -> 720p; paquete de Selvia o caras chicas = api720, regla de Anton 3 dic 2026). 360p/720p fuerzan una para toda la tanda")
 a = ap.parse_args()
 PROY = pathlib.Path(a.proyecto).resolve()
 DATOS = PROY / "_mesa_local"
-REPO = PROY.parents[2]
+REPO = pathlib.Path(__file__).resolve().parents[3]   # el repo creative (el proyecto puede vivir fuera, p. ej. EDITS)
 GEM = REPO / ".claude" / "skills" / "drama-ad-machine" / "scripts" / "gemini_run.py"
 QC = REPO / ".claude" / "skills" / "drama-ad-machine" / "scripts" / "qc.py"
-USD_S = 0.07 * 1931 / 5792
+def res_de(it):
+    return a.res if a.res != "auto" else ("720p" if it.get("ruta") == "api720" else "360p")
+
+
+def usd_s(it):
+    return 0.07 * (1.0 if res_de(it) == "720p" else 1931 / 5792)
+
+
 LOCK = threading.Lock()
 FALLOS = {"n": 0}
 
@@ -71,9 +88,9 @@ def item(i):
 
 def aditivos():
     try:
-        return {x["id"]: x["texto"] for x in leer(DATOS / "config" / "aditivos.json").get("lista", [])}
+        return AM.cargar(DATOS / "config")
     except Exception:
-        return {}
+        return []
 
 
 def prompt_final(it, adit):
@@ -83,7 +100,7 @@ def prompt_final(it, adit):
     p = (it.get("prompt_es") or "").strip()
     if (it.get("consideraciones") or "").strip():
         p += "\n\nConsideraciones: " + it["consideraciones"].strip()
-    lineas = ["- " + adit[i] for i in it.get("aditivos", []) if i in adit]
+    lineas = AM.lineas(it, adit)  # marcados a mano + automaticos de la fase (aditivos_meta.py)
     if lineas:
         p += "\n\n" + "\n".join(lineas)
     return p
@@ -134,6 +151,9 @@ def usado_hoy():
 
 
 def generar(it, adit):
+    if (DATOS.parent / "STOP").exists():
+        print(f"[{it.get('titulo')}] no se lanza: hay un fichero _mesa_local/STOP (Anton pidio parar)", flush=True)
+        return
     i = it["id"]
     tid = i[2:]
     hu = huella(it, adit)
@@ -154,7 +174,7 @@ def generar(it, adit):
         print(f"[{tid}] faltan refs", flush=True)
         return
     job = {"jobs": [{"key": f"{tid}_v{v}", "kind": "video", "out": out, "prompt": prompt_final(it, adit), "refs": refs,
-                     "aspect_ratio": "9:16", "resolution": "360p", "duration": dur}]}
+                     "aspect_ratio": "9:16", "resolution": res_de(it), "duration": dur}]}
     jf = PROY / "TAKES" / "_jobs" / f"{tid}_v{v}.json"
     jf.write_text(json.dumps(job, ensure_ascii=False, indent=2), encoding="utf-8")
     actualizar(i, {"gen_estado": "generando", "gen_error": "", "lanzado": hu, "gen_desde": int(time.time())})
@@ -187,7 +207,7 @@ def generar(it, adit):
     except Exception as e:
         nota = f"QC automático no disponible ({e}). Falta tu juicio."
     res = {"path": out, "v": v, "origen": "prompt", "estado": "pendiente", "nota": nota, "prompt": prompt_final(it, adit),
-           "via": "api", "res": "360p", "coste_usd": round(dur * USD_S, 2), "fecha": hoy()}
+           "via": "api", "res": res_de(it), "coste_usd": round(dur * usd_s(it), 2), "fecha": hoy()}
     actual = leer(DATOS / "items" / f"{i}.json")
     actualizar(i, {"resultados": actual.get("resultados", []) + [res], "gen_estado": "ok", "gen_error": "", "lanzado": hu})
     print(f"[{tid}] OK v{v} {nota[:120]}", flush=True)
@@ -203,19 +223,27 @@ def main():
         if it.get("motor_manual"):
             print(f"[{i}] se salta ({it['motor_manual']} a mano: lo genera el director)", flush=True)
             continue
-        if it.get("estado") != "aprobado" or it.get("ruta", "api360") != "api360":
-            print(f"[{i}] se salta (no aprobada o no es api360)", flush=True)
+        if it.get("estado") != "aprobado" or it.get("ruta", "api360") not in ("api360", "api720"):
+            print(f"[{i}] se salta (no aprobada o su ruta no es API)", flush=True)
+            continue
+        if a.res != "auto" and not a.forzar_res and a.res != ("720p" if it.get("ruta") == "api720" else "360p"):
+            print(f"[{i}] se salta (--res {a.res} no coincide con la ruta {it.get('ruta', 'api360')} de la tarjeta; la fija la ruta. Usa --forzar-res solo si Anton lo pide)", flush=True)
+            continue
+        malos = [r for r in it.get("resultados", []) if r.get("estado") not in ("aprobado", None, "") or r.get("nota")]
+        sin_aprobar = [r for r in it.get("resultados", []) if r.get("estado") != "aprobado"]
+        if len(sin_aprobar) >= 2 and not any(r.get("estado") == "aprobado" for r in it.get("resultados", [])) and not a.otra_estrategia:
+            print(f"[{i}] PARA: lleva {len(sin_aprobar)} tiradas sin aprobar. No lances la tercera igual: cambia de estrategia con Anton (otro frame, otro motor, a mano) y usa --otra-estrategia", flush=True)
             continue
         if not a.rehacer and it.get("lanzado") == huella(it, adit) and it.get("gen_estado") in ("ok", "error"):
             print(f"[{i}] se salta (ya lanzada con este prompt)", flush=True)
             continue
         dur = int(max(3, min(15, math.ceil(float(it.get("duracion") or 4)))))
-        if n >= a.tope or usd + dur * USD_S > a.tope_usd:
+        if n >= a.tope or usd + dur * usd_s(it) > a.tope_usd:
             print(f"Tope alcanzado ({n}/{a.tope} peticiones, ${usd:.2f}/${a.tope_usd}): quedan sin lanzar {i} y las siguientes.", flush=True)
             break
         cola.append(it)
         n += 1
-        usd += dur * USD_S
+        usd += dur * usd_s(it)
     print(f"En cola: {len(cola)} tomas, gasto estimado hoy tras la tanda ${usd:.2f}", flush=True)
     with cf.ThreadPoolExecutor(max_workers=a.concurrencia) as ex:
         list(ex.map(lambda it: generar(it, adit), cola))

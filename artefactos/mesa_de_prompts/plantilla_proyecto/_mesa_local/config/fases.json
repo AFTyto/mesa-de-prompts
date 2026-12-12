@@ -14,11 +14,19 @@
     },
     {
       "id": "escenarios",
-      "nombre": "4 · Escenarios"
+      "nombre": "4 · Escenarios (uno por escena)"
+    },
+    {
+      "id": "limpios",
+      "nombre": "4b · Quitar el producto de la competencia"
     },
     {
       "id": "producto",
       "nombre": "5 · Paquete de Selvia"
+    },
+    {
+      "id": "paqplanos",
+      "nombre": "5b · Paquete de Selvia en los planos (2 pasadas)"
     },
     {
       "id": "swapA",
@@ -35,6 +43,10 @@
     {
       "id": "frames_finales",
       "nombre": "8b · Frames finales"
+    },
+    {
+      "id": "vo",
+      "nombre": "9 · VO (el personaje a cámara)"
     },
     {
       "id": "pruebas",

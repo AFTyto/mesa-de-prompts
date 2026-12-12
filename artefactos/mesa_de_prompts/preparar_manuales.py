@@ -9,6 +9,7 @@ el prompt final de la tarjeta en prompt_<titulo>.txt y un LEEME con la regla de 
 Si no se pasan --ids, usa los items de la mesa con manual=true.
 """
 import argparse
+import aditivos_meta as AM
 import json
 import pathlib
 import shutil
@@ -26,7 +27,7 @@ ap.add_argument("--ids", nargs="*")
 ap.add_argument("--destino", default="TOMAS/MANUAL")
 a = ap.parse_args()
 mesa = pathlib.Path(a.mesa)
-adit = {x["id"]: x["texto"] for x in cargar(mesa / "config" / "aditivos.json")["lista"]}
+lista_ad = AM.cargar(mesa / "config")
 spec = {s["id"]: s for s in json.loads(pathlib.Path(a.spec).read_text(encoding="utf-8"))}
 ids = a.ids or [p.stem for p in (mesa / "items").glob("*.json") if cargar(p).get("manual")]
 for i in ids:
@@ -40,7 +41,7 @@ for i in ids:
     p = (it.get("prompt_es") or "").strip()
     if (it.get("consideraciones") or "").strip():
         p += "\n\nConsideraciones: " + it["consideraciones"].strip()
-    lin = ["- " + adit[x] for x in it.get("aditivos", []) if x in adit]
+    lin = AM.lineas(it, lista_ad)
     if lin:
         p += "\n\n" + "\n".join(lin)
     (d / f"prompt_{t}.txt").write_text(p + "\n", encoding="utf-8-sig")

@@ -8,6 +8,12 @@ Uso (desde cualquier carpeta; mira los proyectos hermanos de trabajo/videos/ con
 Salida: criterios_aprendidos.json (tablas por rasgo) y criterios_aprendidos.md (informe legible) junto a este script.
 HALLAZGO (30 nov 2026, 139 clips de V565 y V623): los rasgos del AUDIO NO predicen si Anton aprueba (validacion cruzada dejando uno fuera: AUC 0,32, peor que el azar), asi que NO se pone nota por toma.
 Lo que si ensena el informe son los MOTIVOS de las correcciones (notas de Anton), que son visuales y de acting: se usan para escribir mejores prompts."""
+if __name__ == "__main__":
+    try:
+        import uso_log
+        uso_log.script(__file__)
+    except Exception:
+        pass
 import json
 import math
 import pathlib

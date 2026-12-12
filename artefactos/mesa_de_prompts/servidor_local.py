@@ -12,6 +12,7 @@ Claude (u otro script) puede editar los .json directamente: la pagina se refresc
 Solo escucha en 127.0.0.1.
 """
 import argparse
+import aditivos_meta as AM
 import json
 import mimetypes
 import os
@@ -67,6 +68,8 @@ class Mesa:
             if p.exists():
                 try:
                     cfg[n] = leer(p).get("lista", [])
+                    if n == "aditivos":
+                        cfg[n] = AM.fusionar(cfg[n])
                 except Exception:
                     pass
                 stamp = max(stamp, p.stat().st_mtime_ns)
@@ -229,6 +232,30 @@ class Mesa:
         return {"proyecto": self.proyecto.name, "total": sum(fases.values()), "hoy": sum(dia.values()), "fases": lista,
                 "tomas": [{"id": k, "titulo": tit[k], "seg": s} for k, s in tomas], "todos": todos}
 
+    def thumb(self, rel, w):
+        """Miniatura JPEG en cache (_mesa_local/_thumbs). Las listas laterales cargan 100+ imagenes de 1-3 MB para pintar 44 px: con esto pesan ~5 KB.
+        Devuelve None si no es imagen o no hay Pillow (entonces se sirve el original)."""
+        src = self.resolver(rel)
+        if not src or src.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+            return None
+        try:
+            from PIL import Image
+            import hashlib
+            st = src.stat()
+            clave = hashlib.sha1(f"{src}|{st.st_size}|{st.st_mtime_ns}|{w}".encode("utf-8")).hexdigest()[:20]
+            dst = self.proyecto / "_mesa_local" / "_thumbs" / f"{clave}.jpg"
+            if not dst.exists():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                with Image.open(src) as im:
+                    im = im.convert("RGB")
+                    im.thumbnail((w, w * 2))
+                    tmp = dst.with_suffix(".tmp")
+                    im.save(tmp, "JPEG", quality=80)
+                    tmp.replace(dst)
+            return dst
+        except Exception:
+            return None
+
     def resolver(self, rel):
         rel = unquote(rel).lstrip("/")
         if not rel or ".." in Path(rel).parts:
@@ -279,7 +306,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(self.mesa.tiempos_resumen())
         if u.path == "/api/version":
             return self._json(version_info())
-        p = self.mesa.resolver(u.path)
+        if u.path == "/api/thumb":
+            q = parse_qs(u.query)
+            rel = (q.get("p") or [""])[0]
+            try:
+                w = max(40, min(int((q.get("w") or ["120"])[0]), 600))
+            except ValueError:
+                w = 120
+            p = self.mesa.thumb(rel, w) or self.mesa.resolver(rel)
+        else:
+            p = self.mesa.resolver(u.path)
         if not p:
             return self._json({"error": "no existe", "ruta": u.path}, 404)
         size = p.stat().st_size
@@ -329,6 +365,23 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path)
+        if u.path == "/api/apagar":
+            # boton «Apagar mesa»: crea _mesa_local/STOP (para las tandas de generar_tomas.py), responde y mata el servidor con todos sus procesos hijos
+            try:
+                (self.mesa.proyecto / "_mesa_local" / "STOP").write_text("apagar", encoding="utf-8")
+            except Exception:
+                pass
+            self._json({"ok": True})
+
+            def _fin():
+                import subprocess
+                import time
+                time.sleep(0.6)
+                if os.name == "nt":
+                    subprocess.Popen(["taskkill", "/PID", str(os.getpid()), "/T", "/F"], creationflags=0x08000000)
+                os._exit(0)
+            threading.Thread(target=_fin, daemon=True).start()
+            return
         if u.path == "/api/subir":
             # sube un video/imagen generado fuera (p. ej. Flow) a TOMAS/FLOW/<titulo>/<nombre>; sin limite de tamano
             q = parse_qs(u.query)
@@ -380,6 +433,22 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._json({"error": str(e)}, 400)
             return self._json({"ok": True, "toma": real, "v": nv})
+        if u.path == "/api/uso":
+            # eventos de uso de la pagina (clics, cambios, errores, controles ofrecidos, notas): solo etiquetas y longitudes, nunca contenido
+            try:
+                n = int(self.headers.get("Content-Length", "0"))
+                c = json.loads(self.rfile.read(n).decode("utf-8"))
+                sys.path.insert(0, str(AQUI))
+                import uso_log
+                for ev in (c.get("eventos") or [])[:300]:
+                    if isinstance(ev, dict) and ev.get("e"):
+                        e = dict(ev)
+                        nombre = str(e.pop("e"))[:30]
+                        e.pop("ts", None)
+                        uso_log.log(nombre, proyecto=self.mesa.proyecto, origen="web", ses=str(c.get("ses", ""))[:20], **{str(k)[:20]: (v[:300] if isinstance(v, str) else v) for k, v in e.items()})
+            except Exception as ex:
+                return self._json({"error": str(ex)}, 400)
+            return self._json({"ok": True})
         if u.path == "/api/tiempo":
             try:
                 n = int(self.headers.get("Content-Length", "0"))
@@ -388,6 +457,21 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._json({"error": str(e)}, 400)
             return self._json({"ok": True})
+        if u.path == "/api/proyecto-nuevo":
+            # crea un proyecto nuevo (carpeta hermana) copiando plantilla_proyecto; no lo activa (eso lo hace /api/proyecto)
+            try:
+                import shutil
+                n = int(self.headers.get("Content-Length", "0"))
+                nombre = json.loads(self.rfile.read(n).decode("utf-8")).get("nombre", "").strip()
+                if not re.fullmatch(r"[A-Za-z0-9_\-]{1,40}", nombre):
+                    return self._json({"error": "usa solo letras, numeros, - y _ (ej. V700)"}, 400)
+                dest = self.mesa.proyecto.parent / nombre
+                if dest.exists():
+                    return self._json({"error": "ya existe un proyecto con ese nombre"}, 409)
+                shutil.copytree(AQUI / "plantilla_proyecto", dest)
+            except Exception as e:
+                return self._json({"error": str(e)}, 400)
+            return self._json({"ok": True, "nombre": nombre})
         if u.path == "/api/proyecto":
             # cambia el proyecto activo en vivo (solo carpetas hermanas con mesa); las tareas ya lanzadas conservan su ruta
             try:
@@ -412,6 +496,21 @@ class Handler(BaseHTTPRequestHandler):
             data = cuerpo.get("data", {})
             sin_sync = bool(data.pop("_sin_sync", False)) if isinstance(data, dict) else True
             self.mesa.escribir_doc(ruta, cuerpo.get("op", "update"), data)
+            try:
+                sys.path.insert(0, str(AQUI))
+                import uso_log
+                resumen = {}
+                if isinstance(data, dict):
+                    for k, v in data.items():
+                        resumen[k] = len(v) if isinstance(v, str) else ("n=%d" % len(v) if isinstance(v, (list, dict)) else v if isinstance(v, (bool, int, float)) and k in ("estado", "reabierta", "pedir_prompt", "compuerta_saltada") else "")
+                    if isinstance(data.get("resultados"), list):
+                        resumen["estados_res"] = ",".join(str(r.get("estado", ""))[:4] for r in data["resultados"] if isinstance(r, dict))[:60]
+                    for k in ("estado", "destino_elegido", "intencion_estado", "ruta"):
+                        if isinstance(data.get(k), str):
+                            resumen[k] = data[k]
+                uso_log.log("guardado", proyecto=self.mesa.proyecto, origen="servidor", ruta=ruta[:60], op=cuerpo.get("op", "update"), campos=resumen)
+            except Exception:
+                pass
             mm = re.fullmatch(r"items/(V_T\d+(?:_H\d+|_VO)?)", ruta)   # tambien las variantes de hook (V_T01_H3)
             if mm and not sin_sync and isinstance(data, dict) and "resultados" in data:
                 # un clip aprobado (o subido desde Flow) pasa solo a APROBADOS_1080/<Vxx>_T##.mp4 (aprobados.py)
@@ -425,6 +524,12 @@ class Handler(BaseHTTPRequestHandler):
                 from aprobados_imagenes import sincronizar_en_hilo as sincronizar_imagen_en_hilo
                 sincronizar_imagen_en_hilo(self.mesa.proyecto, mi.group(1))
         except Exception as e:
+            try:
+                sys.path.insert(0, str(AQUI))
+                import uso_log
+                uso_log.log("error_servidor", proyecto=self.mesa.proyecto, origen="servidor", ruta=m.group(1)[:60], msg=str(e)[:200])
+            except Exception:
+                pass
             return self._json({"error": str(e)}, 400)
         self._json({"ok": True})
 
@@ -517,7 +622,16 @@ def main():
         return
     url = f"http://127.0.0.1:{a.puerto}"
     print(f"Mesa de prompts local: {url}   (proyecto: {Handler.mesa.proyecto})   Ctrl+C para cerrar")
+    try:
+        (Handler.mesa.proyecto / "_mesa_local" / "STOP").unlink()  # un STOP de una parada anterior no debe bloquear la nueva sesion
+    except Exception:
+        pass
     threading.Thread(target=vigilar_stt, daemon=True).start()
+    try:
+        import uso_log
+        uso_log.log("servidor_inicio", proyecto=Handler.mesa.proyecto, origen="servidor", puerto=a.puerto)
+    except Exception:
+        pass
     if not a.no_abrir:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
