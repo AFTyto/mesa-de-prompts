@@ -1,6 +1,6 @@
 # Referencia de herramientas (generada de los docstrings)
 
-Generada el 12/12/2026 18:26 con `generar_referencia_herramientas.py`. No editar a mano: se regenera. Para el mapa por propósito, ver `04_HERRAMIENTAS.md`.
+Generada el 19/12/2026 08:13 con `generar_referencia_herramientas.py`. No editar a mano: se regenera. Para el mapa por propósito, ver `04_HERRAMIENTAS.md`.
 
 
 ## herramientas/_comun
@@ -82,11 +82,12 @@ Paquetes de terceros: uso_log · Variables de entorno: ninguna · 167 líneas
 >       hasta 8 s -> ProRes 422 HQ · hasta 12 s -> ProRes 422 · mas de 12 s -> ProRes 422 LT.
 >     TAKES_1080/ conserva el escalado en mp4 (intermedio); lo que se monta es APROBADOS_1080/*.mov. Los .mp4 antiguos ya recodificados se respetan mientras esten al dia.
 >   - si Anton cambia la version aprobada, la carpeta se actualiza; si deja de haber clip aprobado, el archivo viejo pasa a APROBADOS_1080/_retirados/ (no se borra nada).
-> Lo llama el servidor de la mesa tras guardar una tarjeta V_T## y se puede lanzar a mano (desde trabajo/videos/<Vxx>/):
->   python <repo>\herramientas\artefactos\mesa_de_prompts\aprobados.py --todo        (revisa todas las tarjetas)
->   python <repo>\herramientas\artefactos\mesa_de_prompts\aprobados.py V_T05          (una)
+> Lo llama el servidor de la mesa tras guardar una tarjeta V_T## (SOLO si el interruptor «Escalado auto» de la barra esta encendido;
+> ver `escalado_automatico` en servidor_local.py) y se puede lanzar a mano (desde trabajo/videos/<Vxx>/):
+>   python <repo>\herramientas\artefactos\mesa_de_prompts\aprobados.py --todo        (todas las tarjetas, UNA DETRAS DE OTRA)
+> …
 
-Paquetes de terceros: uso_log · Variables de entorno: ninguna · 223 líneas
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 294 líneas
 
 ### `aprobados_imagenes.py`
 
@@ -373,6 +374,19 @@ Paquetes de terceros: aditivos_meta, uso_log · Variables de entorno: ELEVENLABS
 
 Paquetes de terceros: PIL, uso_log · Variables de entorno: ninguna · 48 líneas
 
+### `hojas_tiras.py`
+
+> Mesa de prompts - HOJAS DE TIRAS: agrupa las tiras ya hechas (CLIPS/tira/T<nn>.jpg) en hojas de
+> contacto para leer varios planos de un vistazo, SIN Pillow (solo ffmpeg). Sale una hoja por tanda de
+> planos, con los planos en el orden de los cortes.
+> 
+> Uso (desde trabajo/videos/<Vxx>/, con CLIPS/tira/ de preparar_clips.py):
+>     python <repo>\herramientas\artefactos\mesa_de_prompts\hojas_cortes.py                # todas las tiras, 5 por hoja
+>     python ...\hojas_cortes.py [--de 1 --hasta 17] [--por-hoja 4] [--ancho 360] [--out CLIPS/mapa/hojas]
+> Para leerlas: abrir los jpg (o mostrarlos al director). No re-mide los cortes: usa lo que hay en disco.
+
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 64 líneas
+
 ### `intentos.py`
 
 > Mesa de prompts - REGISTRO DE INTENTOS de una toma: que se probo, que cambio de un intento a otro, que dijo el director y que fallo. Para reintentar sin releer los resultados.
@@ -455,6 +469,26 @@ Paquetes de terceros: uso_log · Variables de entorno: ninguna · 283 líneas
 
 Paquetes de terceros: PIL, uso_log · Variables de entorno: ELEVENLABS_API_KEY · 146 líneas
 
+### `mapa_guion.py`
+
+> Mesa de prompts - MAPA GUION -> CORTES: escribe mapa_guion_cortes.json (lo que espera
+> arco_gemini.py, preparar_clips.py y sembrar_*) a partir del .srt del original y de cortes_premiere.json.
+> 
+> Por que existe: los cortes ya estan (cortes_premiere.json) y la transcripcion con tiempos tambien
+> (.srt del ASR). Lo que falta es unirlos: que frase cae en cada toma, con el texto original y el
+> nuestro. Se hace por palabra proporcional al tiempo del ASR, asi un corte que parte una frase queda
+> reflectado en las dos tomas (con solape).
+> 
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>\herramientas\artefactos\mesa_de_prompts\mapa_guion.py --srt REF\V28_transcripcion_original.srt
+>     ... [--cortes cortes_premiere.json] [--csv REF\V28_mapa_frases.csv] [--tipo "con personajes"]
+>     ... --csv con columnas n,original,nuestro (la columna nuestra es OPCIONAL: sin csv se numeran
+>         solo las frases del srt y se deja 'nuestro' vacio para rellenarlo a mano).
+>     ... --tipo: valor fijo para TODAS las tomas (se corrige a mano tras ver la hoja de contactos).
+> Sin dependencias (stdlib). No llama a la nube ni usa GPU.
+
+Paquetes de terceros: uso_log · Variables de entorno: ninguna · 150 líneas
+
 ### `mapa_html.py`
 
 > Mesa de prompts - MAPA DE PLANOS en una pagina HTML, SIN Pillow (solo libreria estandar). Un plano por tarjeta: su fotograma del original, sus tiempos
@@ -489,6 +523,21 @@ Paquetes de terceros: PIL, uso_log · Variables de entorno: ninguna · 289 líne
 > `--patron` admite {n} (numero de plano). Si un fotograma falta, se marca "sin frame".
 
 Paquetes de terceros: PIL · Variables de entorno: ninguna · 75 líneas
+
+### `medir_datos.py`
+
+> Mesa de prompts - MEDIR EL PESO DE DATOS de un proyecto de mesa (cuanta red gasta un video):
+> suma, por carpetas y tipos, lo que se DESCARGA de la API (clips de Omni en TAKES, imagenes), lo que se
+> SUBE (frames, hojas de personajes, swaps), el video de referencia y las llamadas de generacion registradas
+> en TAKES/_jobs. Sirve para saber cuanto consumo de internet tiene un video antes de lanzarlo (moviles, 4G).
+> 
+> Entrada:  la carpeta del proyecto de mesa (trabajo/videos/.../V<n>).
+> Salida:   informe por consola (MB por carpeta y tipo, por clip, nº de llamadas, subida estimada x1,33 por base64).
+> Uso (desde cualquier carpeta):  python <repo>\herramientas\artefactos\mesa_de_prompts\medir_datos.py "trabajo\videos\cayenne\V2"
+> Cuando NO usarlo: no mide el trafico real de red (no ve reintentos, ni lo que gasta el navegador, ni el subo de Drive);
+> es un cálculo sobre lo que hay en disco. Para el consumo real, mirar el contador del operador.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 95 líneas
 
 ### `mesa_local.py`
 
@@ -657,12 +706,15 @@ Paquetes de terceros: uso_log · Variables de entorno: ninguna · 192 líneas
 > 
 > Datos:  <proyecto>/_mesa_local/items/<id>.json   (una pieza por fichero, los mismos campos que la mesa antigua)
 >         <proyecto>/_mesa_local/config/{aditivos,fases,personajes}.json   ({"lista": [...]})
+>         <proyecto>/_mesa_local/escalada_estado.json   (va contando el «Escalar todos» en curso)
+>         ~/.mesa_prompts/escalado.json   ({"automatico": true|false}) interruptor DEL PC para el escalado a 1080:
+>                 apagado = al aprobar no se escala nada; se lanza con el boton «Escalar todos» de la barra, en secuencia.
 > Medios: cualquier ruta relativa de una pieza (ref/..., res/..., TOMAS/B/T48_B_v1.png, VIDEOS/x.mp4) se sirve de
 >         <proyecto>/_mesa_local/media/<ruta> y, si no esta, de <proyecto>/<ruta>. Con soporte de Range (videos).
 > Claude (u otro script) puede editar los .json directamente: la pagina se refresca sola en 2-3 s.
 > Solo escucha en 127.0.0.1.
 
-Paquetes de terceros: PIL, aditivos_meta, aprobados, aprobados_imagenes, transcribir_tomas, uso_log · Variables de entorno: ninguna · 644 líneas
+Paquetes de terceros: PIL, aditivos_meta, aprobados, aprobados_imagenes, transcribir_tomas, uso_log · Variables de entorno: ninguna · 808 líneas
 
 ### `transcribir_tomas.py`
 
@@ -886,6 +938,22 @@ Paquetes de terceros: ninguno · Variables de entorno: ELEVENLABS_API_KEY · 41 
 > (--pausa, 0,2 s por defecto) con fundido de 15 ms en cada corte para que no suene a clic. Imprime la duracion total. Los tiempos de palabra salen de palabras_toma.py.
 
 Paquetes de terceros: ninguno · Variables de entorno: ninguna · 33 líneas
+
+
+## herramientas/cayenne
+
+### `refs_producto.py`
+
+> Prepara las referencias de producto de Cayenne para la mesa de un proyecto.
+> 
+> Copia las referencias del paquete (trabajo/EMPAQUE_NUEVO/Cayena Pepper) y la capsula de la guia visual
+> a _mesa_local/media/ref/ del proyecto, rebajadas a un maximo de 2048 px de lado largo (pesan menos y
+> Nano Banana las lee igual). Deja ademas una tira de comprobacion en D:\TEMP\opencode.
+> 
+> Uso: python herramientas/cayenne/refs_producto.py <carpeta_del_proyecto> [--solo frente mano capsula]
+> Ej: python ../../../../herramientas/cayenne/refs_producto.py . desde trabajo/videos/cayenne/V28/
+
+Paquetes de terceros: PIL, cv2 · Variables de entorno: ninguna · 76 líneas
 
 
 ## herramientas/color
@@ -4699,6 +4767,86 @@ Paquetes de terceros: cv2, numpy, placa_a_comfy · Variables de entorno: ninguna
 Paquetes de terceros: OpenImageIO, PIL, cv2, numpy · Variables de entorno: COMFY_INPUT · 552 líneas
 
 
+## herramientas/identidad
+
+### `antes_despues.py`
+
+> Tira comparativa a cuadro completo ANTES | DESPUES de dos versiones cualesquiera de unas tomas.
+> 
+> Sirve para cualquier fase que parte de una imagen (limpio | swap, swap | producto, version 1 | version 2).
+> No mide nada: es la tira para mirar.
+> 
+> Uso (desde el directorio del proyecto):
+>     python ../../../../herramientas/identidad/antes_despues.py --tomas T02 T04         --antes-dir TOMAS/SWAP --antes-patron "{t}_swap_v{v}.png"         --despues-dir TOMAS/PRODUCTO --despues-patron "{t}_producto_v{v}.png"
+> Opciones: --tomas, --v (version de la derecha, por defecto 1), --v-antes (version de la izquierda), --ancho 380,
+> --nombre (archivo _mesa_local/<nombre>.jpg). Las rutas se resuelven tambien en _mesa_local/media.
+> 
+> Salida: _mesa_local/<nombre>.jpg, dos columnas por toma, con rotulo.
+
+Paquetes de terceros: PIL, cv2 · Variables de entorno: ninguna · 68 líneas
+
+### `control_producto.py`
+
+> Control de la PASADA DE PRODUCTO (cambiar el producto del original por el nuestro) en tomas ya swappeadas.
+> 
+> Mide tres cosas por toma:
+> 1. QUE NO SE TOCO A LA GENTE: las caras del resultado contra las caras de su base (el swap aprobado). Tienen que
+>    salir identicas (>= 0,60) y en el mismo numero y sitio. Si baja, el modelo rehizo a la persona: se rechaza.
+> 2. QUE EL PRODUCTO CAMBIO DE VERDAD: fraction de pixeles en la banda de rojo cayena (matiz 0-12 o 168-179,
+>    saturacion alta) antes y despues. Subir es la senal de que el paquete ya es del color de marca.
+> 3. EL TEXTO DEL PAQUETE: recorte ampliado de la mayor mancha roja del cuadro, para LEER el texto a zoom (Nano
+>    rompe la letra pequeña: "salud" -> "solud"). Se mira, no se mide.
+> 
+> Lee las tarjetas de la mesa (que son las que dicen de donde sale cada toma).
+> 
+> Uso (desde el directorio del proyecto):
+>     python ../../../../herramientas/identidad/control_producto.py --tarjetas "P_T*" --v 1
+> Opciones: --tarjetas, --v, --base-dir/--base-patron ("{t}_swap_v{v}.png") y --base (version del swap),
+> --out-dir/--out-patron ("{t}_producto_v{v}.png"), --json, --tira, --zoom.
+> …
+
+Paquetes de terceros: PIL, censo_identidades, cv2, numpy · Variables de entorno: ninguna · 160 líneas
+
+### `control_swap.py`
+
+> Control de los SWAPS DE PERSONAJE de una tanda de tomas: cara por cara, contra el retrato asignado.
+> 
+> Que comprueba, con los mismos umbrales del censo del reparto (YuNet + SFace, modo cosine):
+>   (a) IDENTIDAD: la cara que ha salido tiene que parecerse al retrato MUCHO mas de lo que se parecia la del
+>       original. Umbral oficial 0,3636; por encima de 0,49 se considera la misma persona.
+>   (b) ENCUADRE: posicion y tamano de cada cara contra su fotograma base (la persona no se mueve).
+>   (c) CENSO: mismo numero de personas antes y despues.
+> 
+> Lee las tarjetas de la mesa del proyecto (_mesa_local/items), que son las que llevan el retrato en sus refs:
+> por eso el guion de tomas y la identidad salen de la mesa, no de una lista a mano.
+> 
+> Uso (desde el directorio del proyecto, p. ej. trabajo/videos/cayenne/V28/):
+>     python ../../../../herramientas/identidad/control_swap.py --tarjetas "S_T*" --v 1
+>     python .../control_swap.py --otros T07=2          # una toma con version distinta
+>     python .../control_swap.py --sin-tira              # solo numeros
+> 
+> …
+
+Paquetes de terceros: PIL, censo_identidades, cv2 · Variables de entorno: ninguna · 154 líneas
+
+### `identidad.py`
+
+> Tira de identidad por toma: RETRATO | cara del fotograma base | cara del resultado, recortadas y ampliadas.
+> 
+> Es para juzgar a ojo si el swap de personaje ha puesto la identidad correcta. Los numeros (similitud SFace,
+> encuadre, censo) los da control_swap.py; esto es lo que se le ensena al director.
+> 
+> Uso (desde el directorio del proyecto):
+>     python ../../../../herramientas/identidad/identidad.py --tarjetas "S_T*" --v 1 --nombre caras_swap
+> Opciones: --tarjetas (glob de _mesa_local/items), --v, --solo T02 T03, --swap-dir/--swap-patron,
+> --base-dir/--base-patron y --base, --retrato-patron "res/", --ancho (recorte, por defecto 300), --nombre.
+> 
+> Salida: _mesa_local/<nombre>.jpg (una fila por toma: retrato(s), caras del base, caras del resultado) y por
+> consola cuantas tomas y columnas hay.
+
+Paquetes de terceros: PIL, censo_identidades, cv2 · Variables de entorno: ninguna · 109 líneas
+
+
 ## herramientas/imagen
 
 ### `componer_paquete.py`
@@ -4808,6 +4956,34 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 112 líneas
 
 Paquetes de terceros: ninguno · Variables de entorno: ninguna · 76 líneas
 
+### `paquete_cayenne.py`
+
+> Paquete de CAYENNE PEPPER (Selvia) en un fotograma: UNA pasada de Nano Banana 2.1 que sustituye en el mismo sitio el envase/capsulas
+> de la competencia por el paquete rojo de Cayenne y capsulas ROJO INTENSO. Version de paquete_estandar.py con las referencias de Cayenne
+> (trabajo/EMPAQUE_NUEVO/Cayena Pepper/), NUNCA las del Selvia antiparasitario.
+> 
+> Uso (desde la carpeta del video, p. ej. trabajo/videos/cayenne/V8):
+>     python ../../../../herramientas/imagen/paquete_cayenne.py --frames REEMPLAZOS/frames --descs REEMPLAZOS/descs.json --out REEMPLAZOS/stills
+>       -> escribe REEMPLAZOS/jobs_stills.json (kind image, 9:16, 2K). Luego:
+>     python ../../../../.claude/skills/drama-ad-machine/scripts/gemini_run.py --preflight --jobs REEMPLAZOS/jobs_stills.json
+>     python ../../../../.claude/skills/drama-ad-machine/scripts/gemini_run.py --jobs REEMPLAZOS/jobs_stills.json
+> descs.json: {"55": "el pack de pie en el centro...", ...} (que hay que sustituir y donde). Frames: <frames>/<plano>.png (primer fotograma del plano).
+> Refs: imagen 1 = el fotograma; 2 = paquete + capsulas rojas (estudio.png); 3 = paquete en mano (escala real).
+> ANTES DE ENSENAR: escala, que no parezca pegatina, texto grande legible (Selvia. / Pimienta de Cayena), capsulas rojo intenso translucido, cero marca de la competencia.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 33 líneas
+
+### `paquete_en_mano.py`
+
+> Paquete de Cayenne (o el que se pase) EN LA MANO frente a una caja de carton, estilo foto de movil, en varias
+> perspectivas y tamanos, a 4K 9:16. Parte del render frontal del paquete (recortado) como unica referencia.
+> 
+> Uso (desde la raiz del repo creative):
+>   python herramientas/imagen/paquete_en_mano.py --pack "trabajo/EMPAQUE_NUEVO/Cayena Pepper/image.png"       --caja 380,755,1295,2175 --salida "trabajo/EMPAQUE_NUEVO/Cayena Pepper/en_mano" [--vistas frente,tres_cuartos,cerca,lejos]
+> --caja = x0,y0,x1,y1 del paquete dentro de la imagen (px). Clave GEMINI_API_KEY del .env. No hay cara trasera: no se inventan vistas de espalda.
+
+Paquetes de terceros: PIL · Variables de entorno: ninguna · 33 líneas
+
 ### `paquete_estandar.py`
 
 > RECETA ESTANDAR del paquete de Selvia en una toma (la de V611, aprobada casi siempre a la primera): UNA pasada de Nano Banana 2.1 que SUSTITUYE
@@ -4823,6 +4999,17 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 76 líneas
 > Todo intento, bueno o malo, se registra en la mesa.
 
 Paquetes de terceros: ninguno · Variables de entorno: ninguna · 27 líneas
+
+### `relight_paquete_4k.py`
+
+> Re-ilumina un render de paquete a 4K con Nano Banana (Gemini), conservando todos los detalles del paquete.
+> 
+> Uso (desde la raiz del repo creative):
+>   python herramientas/imagen/relight_paquete_4k.py --imagen "trabajo/EMPAQUE_NUEVO/Cayena Pepper/image.png"       --salida "trabajo/EMPAQUE_NUEVO/Cayena Pepper/render_4k" --luces ventana,estudio [--producto "Selvia Cayenne Pepper"]
+> Genera <salida>/<luz>.png (9:16, 4K) y jobs.json. Clave GEMINI_API_KEY del .env (nunca se imprime).
+> Luego se comprueba el texto del paquete contra el original antes de dar nada por bueno.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 24 líneas
 
 ### `retoque_paquete_zoom.py`
 
@@ -4892,6 +5079,121 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 306 líneas
 
 ## herramientas/omni
 
+### `acting_por_escena.py`
+
+> Pasada de ACTING con Gemini (ve el video con audio): una pasada general sobre el original entero y una pasada por escena (plano).
+> Uso (desde la raiz del repo creative):
+>   python herramientas/omni/acting_por_escena.py --ref <original.mp4> --shots <shots.json> --guion <Guion - Vxxx.docx> --out <carpeta> --frases "P00=1-2,P01=3-7,..." [--modelo gemini-3.5-flash] [--solo general|escenas] [--planos P00,P03]
+> Salida: <out>/general.md y <out>/P##.md. Clave GEMINI_API_KEY de .env (no se imprime). Coste: unos miles de tokens por clip (centavos).
+> shots.json = lista "shots" con from/to en segundos (como el del inpainting).
+
+Paquetes de terceros: requests · Variables de entorno: ninguna · 55 líneas
+
+### `alargar_toma.py`
+
+> Cambia la duración con la que se genera una toma (sin tocar el corte real del montaje).
+> 
+> Para qué: cuando una toma no sale porque "son muchas acciones para el tiempo que tiene", la solución es dar aire al
+> motor y cortar después en Premiere. Este script sube `duracion` en la tarjeta y en su spec (eso es lo que lee
+> `generar_tomas.py`), y **guarda el corte real** en `corte_real_s` para que al montar se sepa hasta dónde hay que
+> recortar. No toca `mapa_guion_cortes.json`: el corte real manda en el montaje.
+> 
+> `generar_tomas.py` redondea hacia arriba y admite 3-15 s. El coste se calcula con su misma tarifa (0,07 USD/s a 720p)
+> y se imprime antes y después.
+> 
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>/herramientas/omni/alargar_toma.py --id V_T01 --duracion 8
+>     python .../alargar_toma.py --id V_T01 --duracion 8 --motivo "Anton 18 dic: muchas acciones para 4,8 s"
+>     python .../alargar_toma.py --id V_T01            # solo informa de qué hay ahora
+> Con la mesa abierta empuja el cambio por su API y lo verifica. Para volver al corte real: --duracion <corte_real_s>.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 97 líneas
+
+### `blinda_moderacion.py`
+
+> Añade a una tarjeta el bloque «Contexto de la escena» para pasar la moderación de Omni.
+> 
+> Cuándo se usa: Omni devuelve `Input blocked: ... sensitive words that violate Google's Generative AI Prohibited Use
+> policy`. Con V28 T03 (18 dic) el disparador casi seguro es la línea «Puta madre.» del guion (el modelo no sabe que es
+> una exclamación de asombro entre una pareja y lee la palabra suelta). El bloqueo **no se cobra**, así que intentar con
+> el contexto blindado es gratis.
+> 
+> Qué hace: no cambia ni una palabra del diálogo ni de la coreografía. Añade, justo antes del bloque de Cámara, un párrafo
+> que declara el registro de la escena: quién habla, que lo que dice es conversación normal entre dos adultos, que las
+> exclamaciones son de asombro/divertidas y no insultos ni contenido sexual, y que no hay desnudos ni nada adulto.
+> 
+> Si aun así bloquea, la vía es Seedance 2.5 Pro por Magnific con el frame aprobado (norma de Anton, 25 nov:
+> `docs/anexo_reglas/norma-planos-complejos-seedance.md`), y eso se confirma con él porque gasta créditos.
+> 
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>/herramientas/omni/blinda_moderacion.py --id V_T03         --registro "una pareja casada, de broma, en un ascensor"         --nota "las dos frases son broma entre matrimonio; 'Puta madre' es una exclamación de asombro, no un insulto ni una palabra referida a nadie"
+> …
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 69 líneas
+
+### `check_prompt_lineas.py`
+
+> Mesa de prompts - CHEQUEO DE LÍNEAS: que el prompt de cada toma diga exactamente las frases del guion.
+> 
+> Por qué existe: al escribir un prompt es fácil poner de memoria una variante de la línea en la sección `Voces`.
+> Las líneas que mandan están en `mapa_guion_cortes.json` (campo `frases[].nuestro`), y son las que la mesa siembra
+> en la tarjeta como `dialogo`. Este chequeo compara las dos cosas y saca las tarjetas donde el prompt dice otra cosa,
+> con la línea que falta y la que aparece en su lugar.
+> 
+> Lee:  `mapa_guion_cortes.json` y `_mesa_local/items/V_T*.json` del proyecto actual.
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>\herramientas\omni\check_prompt_lineas.py            # todas las tarjetas
+>     python <repo>\herramientas\omni\check_prompt_lineas.py T05 T09    # solo esas
+>     python <repo>\herramientas\omni\check_prompt_lineas.py --campo prompt_final
+> Salida: por tarjeta, OK o las líneas del guion que NO están en el prompt + las frases entre comillas del prompt que
+> no están en el guion (variantes inventadas). No escribe nada en los ficheros.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 88 líneas
+
+### `coreo_tomas.py`
+
+> Convierte el bloque «Eventos, con estos tiempos:» de una tarjeta en `Coreografía:` (sin tiempos).
+> 
+> De dónde sale: V28 T01 (18 dic). Anton: «no pongas segundos a cada acción porque eso también provoca confusión».
+> El texto del prompt se conserva (son frases ya aprobadas); lo que se cambia es la FORMA: cada acción pasa a su propia
+> línea, en orden, encadenada con las demás, y los `0,0-1,5 s` desaparecen. El bloque de miradas y el de cámara no se tocan.
+> 
+> Además, si la toma tiene dos personas y un objeto que pasa de una a otra, añade el reparto de manos por su TRABAJO
+> (LA MANO DE LA CÁPSULA / LA MANO DE LA TAZA) y el bloque «Lo que NO pasa en esta toma». Es lo que cerró el acting de T01:
+> «su mano izquierda» / «esa misma mano» no ancla nada; «LA MANO DE LA CÁPSULA» sí.
+> 
+> `--plan` no escribe nada: imprime, por toma, cuántas acciones tiene y los segundos que harían falta para caber
+> (1,5 s por acción: lo que midió T01, que con 4,8 s y 6 acciones siempre sacrificaba una, y con 8 s las sacó todas).
+> 
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>/herramientas/omni/coreo_tomas.py --plan
+>     python <repo>/herramientas/omni/coreo_tomas.py --ids V_T02 V_T03
+> …
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 141 líneas
+
+### `fija_refs_frame.py`
+
+> Comprueba y, si falta, coloca el FOTOGRAMA APROBADO como imagen 1 de las tarjetas de toma.
+> 
+> Fija el error que más caro sale al generar: si la tarjeta de vídeo no lleva el fotograma entre sus
+> referencias, el motor (Omni / Seedance) inventa otro decorado, otra ropa y otro encuadre a partir de
+> los retratos y del texto, y la toma no se parece a la referencia. `REGLAS_PROMPT_OMNI.md` §2 lo deja
+> claro: imagen 1 = fotograma inicial exacto; los retratos van después, «solo rasgos, piel y pelo».
+> 
+> Hace dos cosas:
+> 1. Busca el fotograma de cada toma por un orden de patrones (primo la versión con producto, después
+>    la del cambio de personaje) y, si la tarjeta no lo tiene ya, lo pone como primera referencia.
+> 2. Comprueba que la numeración «imagen 1 / imagen 2 / imagen 3» que escribe el prompt coincide con
+>    el orden real de las referencias. Si no coincide, lo avisa: el prompt está mandando el retrato al
+>    sitio del fotograma.
+> 
+> Uso (desde la carpeta del proyecto, p. ej. trabajo/videos/cayenne/V28/):
+>     python ../../../../herramientas/artefactos/mesa_de_prompts/fija_refs_frame.py --dry
+> …
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 135 líneas
+
 ### `generar_vo_omni.py`
 
 > Genera la voz en off de una narradora como tomas de Omni: ella dice cada frase a cámara con acting y luego en edicion se usa solo el audio.
@@ -4911,6 +5213,28 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 49 líneas
 
 Paquetes de terceros: ninguno · Variables de entorno: ninguna · 56 líneas
 
+### `marca_aprobado.py`
+
+> Marca una tirada como APROBADA (o corregir) en la mesa, leyendo la tarjeta VIVA y escribiendo por su API.
+> 
+> Por qué existe: con la mesa abierta, aprobar desde el chat no puede hacerse editando el fichero de la tarjeta (la mesa
+> pinta lo que tiene en memoria y la última escritura gana). Este script lee la tarjeta en `/api/state`, cambia SOLO el
+> `estado` de la tirada indicada y lo devuelve por `POST /api/doc/items/<id>`, después de verificarlo releyendo.
+> 
+> `--revuelve-prompt DESDE_V`: vuelve al prompt que realmente se usó en esa tirada (lo que la mesa guardó en su
+> resultado). Se usa cuando un arreglo empeoró la toma y se decide quedarse con la versión buena: sin esto, la tarjeta
+> quedaría con el prompt que ya no se usa y el siguiente que la abra la vuelve a estropear.
+> 
+> No toca nada más: ni el texto del prompt, ni los refs, ni otras tiradas.
+> 
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>/herramientas/omni/marca_aprobado.py --id V_T02 --v 1
+>     python <repo>/herramientas/omni/marca_aprobado.py --id V_T06 --v 1 --otra-v 2 --otra-estado corregir \
+>         --motivo "Anton 18 dic: la v1 enseñaba cuatro dedos, la v2 trae un microcorte" --revuelve-prompt 1
+> …
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 117 líneas
+
 ### `preparar_tomas.py`
 
 > Prepara los prompts de las tomas de Omni (drama-ad-machine + ESTRATEGIA VALIDADA de Lino del 14 nov, V462/FLOW/_ESPEC_estrategia.md) de TODOS los planos de un clon IA Drama.
@@ -4921,6 +5245,69 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 56 líneas
 >   Salida: trabajo/videos/<V>/TOMAS/jobs_<plano>.json, prompts/<plano>.txt y <plano>.expect.txt (frases habladas para qc.py). Cache en TOMAS/_texto.json (borrar para rehacer).
 
 Paquetes de terceros: PIL · Variables de entorno: ninguna · 146 líneas
+
+### `prompt_omni_gemini.py`
+
+> Escribe el mejor prompt posible para Omni 1.6 usando Gemini, con el CLIP ORIGINAL delante.
+> 
+> Por qué existe: cuando una toma con objetos no sale (V28 T01: la mano que recibe la cápsula no es la
+> que la lleva a la boca), reescribir el prompt desde cero es adivinar. Gemini es el modelo de la misma
+> familia que Omni y ve el vídeo con su audio: puede leer CÓMO resuelve el original la acción (desde
+> dónde se ve, qué lo tapa, qué mano hace qué) y escribir el prompt en el formato que su propio motor
+> entiende. Este script no decide nada: entrega el prompt a la mesa para que el director lo apruebe.
+> 
+> Qué le manda, junto al clip original (con audio):
+>   - el fotograma inicial aprobado y los retratos del reparto (para que el prompt describa lo que de
+>     verdad va a entrar en el motor, y no invente ropa ni objetos)
+>   - las líneas exactas del guion de esa toma (mapa_guion_cortes.json), la duración real del corte y
+>     el acting de nuestro guion
+>   - el criterio de la mesa: `REGLAS_PROMPT_OMNI.md` (entero) y `_mesa_local/criterio_proyecto.md`
+>   - lo que ya falló en las tiradas anteriores (intentos de la tarjeta), para que no lo repita
+>   - si se pasa --video, lo que GENERAMOS nosotros: lo compara con el original y corrige sobre lo que
+> …
+
+Paquetes de terceros: ninguno · Variables de entorno: GEMINI_API_KEY, MESA_VISOR_MODELO · 302 líneas
+
+### `push_tarjeta_api.py`
+
+> Empuja a la mesa (por su API) campos que se han escrito en el disco de la tarjeta.
+> 
+> Para usar DESPUÉS de cualquier parche que escriba `_mesa_local/items/V_T*.json` a mano con la mesa abierta. Motivo: la
+> mesa pinta y guarda lo que tiene en memoria (`POST /api/doc/items/<id>`); si otro proceso escribe el fichero mientras
+> el servidor está vivo, la última escritura gana y el prompt nuevo puede desaparecer de la página (o el prompt viejo
+> volver). Esto manda el valor del disco a la API y después **verifica** releyendo `/api/state`.
+> 
+> No inventa nada: solo copia los campos que le passes, tal cual están en el disco.
+> 
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>/herramientas/omni/push_tarjeta_api.py --id V_T01 --campos prompt_es
+>     python .../push_tarjeta_api.py --id V_T01 --campos prompt_es refs        # varios campos
+>     python .../push_tarjeta_api.py --id V_T01 --campos prompt_es --secar     # también escribe su spec seed_video
+> Con la mesa cerrada avisa y no hace nada (el disco ya es la fuente). Después, en la página abierta: Ctrl+F5.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 77 líneas
+
+### `registra_toma.py`
+
+> Vuelve a registrar una toma ya generada en su tarjeta de la mesa (y avisa por qué la mesa no la pinta).
+> 
+> Pasó en V28 con T01 v3: `generar_tomas.py` terminó bien (`TAKES/T01_v3.mp4` y su STT están), pero la tarjeta
+> `_mesa_local/items/V_T01.json` se quedó con solo v1 y v2, y Anton no lo veía en la mesa. La razón: la mesa escribe
+> sus tarjetas por su API (`POST /api/doc/items/<id>`), y cuando un fichero de tarjeta se escribe a mano mientras el
+> servidor está abierto, la última escritura gana y el resultado registrado por la mesa se pierde.
+> 
+> Esta herramienta no genera nada: lee lo que ya está en el proyecto y lo vuelve a registrar.
+> 
+>   - la salida y su resolución: `TAKES/_jobs/<T>_v<N>.json`
+>   - el coste, con la misma tarifa de `generar_tomas.py` (0,07 USD/s a 720p)
+>   - el prompt que se envió: el del job (si no, el `prompt_es` de la tarjeta)
+>   - el estado: `pendiente` (lo aprueba el director mirando; nunca lo pone esta herramienta)
+> 
+> Escribe por la API de la mesa si responde (para que la página y el disco queden iguales) y si no, escribe la tarjeta
+> directamente. Después comprueba volviendo a leer. Con el servidor abierto y la página ya pintada, puede hacer falta
+> …
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 139 líneas
 
 ### `rehacer_lote.py`
 
@@ -4965,6 +5352,28 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 148 líneas
 > NO modifica el srt: solo informa (el texto y el orden de las palabras no se tocan, solo los cortes). Sale con codigo 1 si hay avisos.
 
 Paquetes de terceros: ninguno · Variables de entorno: ninguna · 95 líneas
+
+### `cuerpos_desde_transcripcion.py`
+
+> Une el GUION con una transcripción palabra a palabra y saca los CUES de subtítulo con sus tiempos reales.
+> 
+> Para qué existe: el audio y el guion nunca salen idénticos (un `TRPV1` que suena «TRP uno», un «Selvia» que se oye
+> «Serbia», una palabra que el STT se salta). Este script **no cambia el texto**: el texto es el guion, partido en los
+> bloques que van a pantalla (1-2 líneas, como los muestra el original); los TIEMPOS son los de la transcripción. Cada cue
+> lleva el `cy` de su corte (el original sube y baja la caja: `subs/cy_por_corte.json`).
+> 
+> Ajusta (no opcional): si una palabra del guion no está en el audio se interpola entre las vecinas válidas y se AVISA con
+> lo que se oía en ese hueco, para comprobar si era el STT o falta en el montaje. Las palabras de la transcripción que
+> sobran se listan. Los subtítulos empiezan CON el audio: al fotograma, hacia arriba, nunca antes de la palabra. Después de
+> este script va `video/subs_cajas_original_mov.py` (pinta con estos tiempos). Si tus cues NO vienen ya separados por corte
+> (solo la transcripción), pasa antes `premiere/cortar_por_cortes.py`.
+> 
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>/herramientas/premiere/cuerpos_desde_transcripcion.py         --guion-cortes subs/partido_guion.json --stt "I:/.../01_INSUMOS/V28_USA_ANTON.json"         --cortes subs/cortes_secuencia.json --cy subs/cy_por_corte.json         --salida subs/V28_USA_ANTON_cues.json --informe subs/V28_cues_INFORME.txt --fps 24
+> 
+> …
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 191 líneas
 
 ### `extraer_vo_audio.py`
 
@@ -5087,8 +5496,104 @@ Paquetes de terceros: ninguno · Variables de entorno: ELEVENLABS_API_KEY · 24 
 
 Paquetes de terceros: ninguno · Variables de entorno: ELEVENLABS_API_KEY · 31 líneas
 
+### `transcribir_clips_vs_guion.py`
+
+> Transcribe clips con ElevenLabs STT (scribe_v1, es) y los casa con las frases del guion.
+> Uso: python herramientas/qc/transcribir_clips_vs_guion.py <carpeta_clips> <guion.docx> [salida.json]
+> La clave se lee de la variable de usuario ELEVENLABS_API_KEY (o .env) en el momento de usarla. Cuesta unos centavos.
+
+Paquetes de terceros: ninguno · Variables de entorno: ELEVENLABS_API_KEY · 37 líneas
+
 
 ## herramientas/referencia
+
+### `censo_identidades.py`
+
+> REFERENCIA - CENSO DE PERSONAS de un original: cuanta gente hay en cada plano y quien es quien.
+> 
+> Dos modos, ambos midiendo (YuNet detecta las caras, SFace las compara):
+> 
+> 1) CENSO (por defecto). Sobre un fotograma por plano: cuantas caras hay en cada plano (principal y
+>    secundarias, con su tamano en pixeles), matriz de similitud entre la cara principal de cada plano,
+>    y agrupacion con dos umbrales. Cierra el reparto antes de sembrar retratos o swaps.
+>    python <repo>/herramientas/referencia/censo_identidades.py --frames STILLS/base_raw --desde 1 --hasta 17 \
+>           [--json _mesa_local/censo.json] [--tira-primarias _mesa_local/tira_primarias.jpg] \
+>           [--tira-secundarias _mesa_local/tira_secundarias.jpg] [--umbral-estricto 0.50]
+> 
+> 2) COMPARA (un grupo de planos, con TODOS sus frames candidatos). Responde «esta persona del plano X
+>    es la misma del plano Y?» con el max y la media sobre todas las parejas de caras de varios
+>    fotogramas, mas una tira grande para mirar.
+>    python .../censo_identidades.py --compara 5 6 8 15 16 [--candidatos STILLS/candidatos] \
+>           [--json _mesa_local/compara.json]
+> …
+
+Paquetes de terceros: PIL, cv2, uso_log · Variables de entorno: ninguna · 272 líneas
+
+### `cortes_internos.py`
+
+> Referencia - comprueba si los cortes que hay DENTRO del fichero de referencia coinciden con los cortes que
+> dice el director (su mapa de tomas), y si algún clip suyo contiene dos planos del original.
+> 
+> Dos cosas distintas que se confunden: los cortes de la secuencia de Premiere y los cortes que ya trae el video
+> compilado de la competencia. Este script lee el fichero frame a frame y mide el cambio de color (HSV) entre
+> frames consecutivos: los cortes duros disparan 0,20-0,30; un cambio de la caja de subtitulo o un gesto grande
+> dispara 0,10-0,16. Eso es lo que infla un detector automatico de planos (en V28 dio 3 cortes falsos: los
+> cambios de subtitulo dentro de tres selfies).
+> 
+> Uso (desde el proyecto, con el mapa de cortes en cortes_premiere.json y el video en REF/):
+>     python <repo>\herramientas\referencia\cortes_internos.py [umbral=0.10]
+>     python <repo>\herramientas\referencia\cortes_internos.py --video REF/V28_Reference.mp4 --cortes cortes_premiere.json
+>     python <repo>\herramientas\referencia\cortes_internos.py --top 40          # solo la tabla de cambios
+> 
+> `cortes_premiere.json` puede ser {"inicios": [...], "fin": ...} o una lista de {"ini","fin"} / {"t":...}.
+> Sale por consola: los top cambios, cada corte detectado con su fuerza y si es un corte del director o un corte
+> …
+
+Paquetes de terceros: PIL, cv2, numpy, uso_log · Variables de entorno: ninguna · 146 líneas
+
+### `encaja_fuente.py`
+
+> Busca qué fuente de este PC reproduce un rótulo QUEMADO del original (mide el rótulo y puntúa candidatos).
+> 
+> Para qué sirve: antes de clonar los gráficos de un anuncio hay que saber con qué letra está hecho el original (tamaño y
+> familia). Con el TEXTO del rótulo (se lee del `.srt` del original o lo da el usuario) y un fotograma donde aparece, este
+> script mide la tinta real del rótulo (ancho y alto de cada línea) y prueba las fuentes instaladas buscando la que da las
+> mismas medidas **No se adivina**: si el texto no es el que hay en la imagen, el resultado es basura: se comprueba
+> mirando el fotograma.
+> 
+> Mide solo tinta de alto contraste: para subtítulos en caja blanca usa `--tipo oscuro` (tinta oscura sobre caja clara) y
+> para tarjetas de color `--tipo claro` (tinta clara sobre relleno de color). La banda (`--banda ini,fin` en tanto por
+> ciento de la altura) acota dónde buscar, igual que `referencia/medir_caja.py`.
+> 
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>/herramientas/referencia/encaja_fuente.py STILLS/refs_rotulos/T01_50.png         --banda 0.10,0.24 --tipo claro --texto "Wives try this for the" --texto2 "hardest woodies"
+>     python .../encaja_fuente.py STILLS/refs_rotulos/T06_50.png --banda 0.72,0.85 --tipo oscuro         --texto "lo que dice el subtitulo" [--texto2 "segunda linea"] [--escalado-a 1080]
+> Salida: ranking de fuentes con el tamaño que encaja y su error. 0 $. No escribe ningún fichero.
+> …
+
+Paquetes de terceros: PIL · Variables de entorno: ninguna · 148 líneas
+
+### `fotogramas_estables.py`
+
+> REFERENCIA - ELIGE EL FOTOGRAMA ESTABLE de cada plano (nunca el de la transicion).
+> 
+> Para cada corte del original mide varios candidatos repartidos por el plano y se queda con el frame
+> asentado: el que tiene la cara mejor detectada y mas grande, desempatando por nitidez (un barrido de
+> corte baja la cara y sube los bordes). Sirve para sacar la base sobre la que se limpia un plano o se
+> hace un swap, sin caer en el fotograma del fundido.
+> 
+> Uso (desde la carpeta del proyecto):
+>     python <repo>/herramientas/referencia/fotogramas_estables.py --video REF/V28_Reference.mp4 --cortes cortes_premiere.json
+>     python .../fotogramas_estables.py [--solo 5 13] [--fracs 0.18 0.30 0.45 0.60 0.75]
+>                                       [--out STILLS/base_raw] [--candidatos STILLS/candidatos]
+>                                       [--json _mesa_local/frames_elegidos.json] [--tira _mesa_local/tira_frames_elegidos.jpg]
+>                                       [--por-hoja 4]
+> 
+> Dos posturas:
+>   SIN flag            elige el mejor fotograma del plano (el del centro, el mas asentado). Vale para
+> …
+
+Paquetes de terceros: PIL, cv2, numpy, uso_log · Variables de entorno: ninguna · 216 líneas
 
 ### `hojas_cortes.py`
 
@@ -5117,6 +5622,60 @@ Paquetes de terceros: PIL, pbb · Variables de entorno: ninguna · 37 líneas
 
 Paquetes de terceros: PIL, pbb · Variables de entorno: ninguna · 36 líneas
 
+### `medir_caja.py`
+
+> Mide la GEOMETRÍA EXACTA de una caja de rótulo quemada en un fotograma (caja clara con texto oscuro, o caja de color con texto claro).
+> 
+> Para qué sirve: `referencia/medir_rotulos_original.py` dice DÓNDE están los rótulos del original y su alto aproximado.
+> Este va a un fotograma concreto y saca el rectángulo exacto de cada caja (bordes, radio de esquina, relleno interior
+> entre el borde de la caja y las letras, alto de línea, alto de mayúscula, color de caja y de texto). Con esos números se
+> ajustan `video/subs_cajas_mov.py` y las tarjetas (`--alto-caja`, `--radio`, `--relleno`, `--tam`, `--cy`).
+> 
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>/herramientas/referencia/medir_caja.py STILLS/refs_rotulos/T03_10.png
+>     python .../medir_caja.py STILLS/refs_rotulos/T04_10.png --banda 0.50,0.75     # solo la franja donde está la caja
+>     python .../medir_caja.py STILLS/refs_rotulos/T01_30.png --tipo oscuro          # caja de COLOR con texto CLARO (la roja)
+> Salida: por caja: bbox, w x h, radio, rellenos, líneas de texto detectadas y colores. Coste: 0 $.
+> Nota: trabaja sobre los píxeles del propio fotograma. Para pasarlos a 1080x1920 multiplique por 1080/ancho.
+
+Paquetes de terceros: PIL · Variables de entorno: ninguna · 142 líneas
+
+### `medir_rotulos_original.py`
+
+> Mide los ROTULOS QUEMAOS de un vídeo de referencia: cajas de subtitulo y tarjetas de color (caja roja de headline).
+> 
+> Para qué sirve: antes de hacer los subtítulos y los gráficos overlay de un redoblaje hay que MEDIR el original
+> (qué caja usa, de qué color, qué alto, a qué altura del cuadro, con qué color de texto). Con esos números se ajustan
+> `video/subs_cajas_mov.py`, `video/subs_texto_mov.py` y `video/rotulo_oferta_mov.py`. Si el original es otro, se vuelve
+> a medir: los defaults de esos scripts son de otros anuncios.
+> 
+> Lee los rótulos sobre fotogramas sacados al 10/30/50/70/90 % de cada corte de `mapa_guion_cortes.json` (o del vídeo
+> entero si no hay mapa). Detecta bandas de píxeles casi-blancos (cajas claras) y de píxeles rojos saturados (tarjetas
+> de headline), y reporta su geometría en píxeles del propio vídeo, el centro como % de la altura (es lo que piden los
+> scripts: `--cy`) y el color dominante del texto dentro de la caja.
+> 
+> Uso (desde trabajo/videos/<Vxx>/):
+>     python <repo>/herramientas/referencia/medir_rotulos_original.py --video CLIPS/orig/T01.mp4 --mapa mapa_guion_cortes.json
+>     python .../medir_rotulos_original.py --video REF/V28_Reference.mp4 --cortes "0-4.8,4.8-9.77"   # sin mapa
+>     python .../medir_rotulos_original.py --video CLIPS/orig/T01.mp4 --porc 0.5 --salida-stills STILLS/refs_rotulos
+> …
+
+Paquetes de terceros: PIL · Variables de entorno: ninguna · 119 líneas
+
+### `verifica_fotogramas.py`
+
+> Referencia - comprueba los fotogramas que ya elegiste como base de cada toma: que cada fichero sea de verdad
+> el tiempo que dice su `.json`, que este DENTRO de su corte, y que dos tomas distintas no esten usando el mismo
+> plano. Es el control que cierra la discusion "esto esta duplicado": se mide, no se opina.
+> 
+> Uso (desde el proyecto, con STILLS/inicios/T01.jpg... y _mesa_local/frames_11.json de fotogramas_estables.py):
+>     python <repo>\herramientas\referencia\verifica_fotogramas.py --video REF/V28_Reference.mp4         --cortes cortes_premiere.json --frames STILLS/inicios --json _mesa_local/frames_11.json --prefijo T
+> Sale por consola una tabla (toma | tiempo anotado | tiempo real del fichero | si cae dentro de su toma) y la
+> lista de parejas de tomas que se parecen. Escribe `_mesa_local/verificacion_frames.json` y una tira de tres
+> columnas por toma: el fichero | el video en el tiempo anotado | el video en el tiempo real. Requiere opencv + Pillow.
+
+Paquetes de terceros: PIL, cv2, numpy, uso_log · Variables de entorno: ninguna · 145 líneas
+
 
 ## herramientas/revision
 
@@ -5141,7 +5700,29 @@ Paquetes de terceros: PIL · Variables de entorno: ninguna · 41 líneas
 Paquetes de terceros: ninguno · Variables de entorno: ninguna · 77 líneas
 
 
+## herramientas/sistema
+
+### `leer_docx.py`
+
+> Leer el TEXTO de un .docx (sin python-docx y sin red): briefs, guiones y comparativas que llegan de Drive.
+> 
+> uso:  python leer_docx.py "ruta/Guion - V28.docx" [max caracteres]   (por defecto 6000)
+> Salida: el texto del documento, con los parrafos separados y las entidades (&amp;, &#8217;, &#8211;) resueltas.
+> Solo stdlib (zipfile + re). Sirve cuando python-docx no esta instalado en la PC: los .docx de 00_BRIEF se leen igual.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 33 líneas
+
+
 ## herramientas/video
+
+### `acting_tomas.py`
+
+> Gemini (ve el video con audio) describe el ACTING del original en cada toma del plan.
+> Uso (desde la carpeta del proyecto): python ../../../../herramientas/video/acting_tomas.py [T01 T02 ...]
+> Entradas: TAKES/vo/plan_tomas.json (k, ini, fin), REF/<Vxx>_Reference.mp4 (el unico *_Reference.mp4 de REF/). Salida: QC/acting_<k>.md.
+> Clave GEMINI_API_KEY del .env del repo (no se imprime).
+
+Paquetes de terceros: requests · Variables de entorno: ninguna · 25 líneas
 
 ### `bucle_edicion_nb.py`
 
@@ -5157,6 +5738,38 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 77 líneas
 
 Paquetes de terceros: PIL, requests · Variables de entorno: ninguna · 73 líneas
 
+### `calco_objeto.py`
+
+> Calco de un objeto sobre un plano de vídeo: sustituye un objeto (p. ej. el paquete viejo) por una versión editada UNA sola vez,
+> siguiendo su movimiento fotograma a fotograma. Todo lo demás del original (cámara, manos, fondo, fundidos) queda intacto.
+> 
+> Por qué: generar/editar cada fotograma por separado (Nano Banana, Omni) parpadea (tamaño y texto cambian de uno a otro).
+> Aquí el objeto nuevo sale de UNA imagen aprobada y se pega con la homografía del objeto original, con las manos del original delante.
+> 
+> Uso (desde la raíz del repo):
+>   python herramientas/video/calco_objeto.py CARPETA_FRAMES FOTO_CLAVE_IDX CLAVE_EDITADA.png "x1,y1;x2,y2;x3,y3;x4,y4" SALIDA_DIR [--dilatar 6]
+>   CARPETA_FRAMES: f0000.png ... (originales, todos del mismo plano); FOTO_CLAVE_IDX: índice del fotograma clave;
+>   CLAVE_EDITADA: el fotograma clave con el objeto nuevo (cualquier resolución: se alinea con el original por SIFT);
+>   el polígono son las esquinas del objeto VIEJO en el fotograma clave (sentido horario).
+> Salida: SALIDA_DIR/c0000.png ... y SALIDA_DIR/mask_*.png (máscara usada) para revisar.
+
+Paquetes de terceros: cv2, numpy · Variables de entorno: ninguna · 101 líneas
+
+### `clavar_bordes.py`
+
+> Clava el primer y el ultimo fotograma de un clip generado (Omni inicio->fin) a dos imagenes EXACTAS.
+> 
+> Omni respeta inicio y fin "casi" (deriva de 2-8 sobre 255 en V812): en el corte con el plano de al lado se nota. Esto deja el
+> fotograma 0 y el ultimo identicos a las imagenes dadas y mezcla N fotogramas hacia el contenido generado, asi no hay salto.
+> Salida: 1080x1920, 25 fps, SIN audio (-an), H.264 crf 14.
+> 
+> Uso (desde la raiz del repo):
+>   python herramientas/video/clavar_bordes.py clip.mp4 ini.png fin.png salida.mp4 [--mezcla 6] [--fps 25] [--size 1080x1920]
+>   ini/fin pueden ser un fotograma de un video: "base.mp4@2092" (indice de fotograma, empieza en 0).
+> Imprime el error medio (0-255) de los bordes contra las imagenes: debe salir ~0-1 (compresion).
+
+Paquetes de terceros: PIL, numpy · Variables de entorno: ninguna · 50 líneas
+
 ### `extraer_frames_cortes.py`
 
 > Extrae fotogramas (inicio, medio, fin) de cada corte de un video y monta hojas de contacto numeradas.
@@ -5168,6 +5781,25 @@ Paquetes de terceros: PIL, requests · Variables de entorno: ninguna · 73 líne
 > Salida: <salida>/C##_ini.png, C##_med.png, C##_fin.png y <salida>/hojas/hoja_##.jpg (frame medio de cada corte, con su C## y tiempos).
 
 Paquetes de terceros: PIL · Variables de entorno: ninguna · 42 líneas
+
+### `hoja_imagenes.py`
+
+> Hoja de contacto de imágenes sueltas, con rótulo: para mirar de una vez los frames de una tanda.
+> 
+> Sirve para lo que hay que mirar antes de generar o de gastar: los 11 fotogramas aprobados de un vídeo,
+> las variantes de un swap, los packs generados. No mide nada: es la hoja para abrir y comprobar que lo
+> que va a entrar en el motor es lo que se aprobó (ropa, encuadre, cuántas personas, qué hay en cuadro).
+> 
+> Uso:
+>     # una tanda entera, por patrón (con {t}):
+>     python <repo>/herramientas/video/hoja_imagenes.py --patron "TOMAS/PRODUCTO/{t}_producto_v1.png"         --tomas T01 T02 T03 --columnas 4 --ancho 300 --salida STILLS/hoja_frames.jpg
+> 
+>     # o una lista de ficheros:
+>     python <repo>/herramientas/video/hoja_imagenes.py --imagenes CAST/esposa_front.png CAST/marido_front.png
+> 
+> Rótulo de cada cuadro: --etiquetas "a|b|c" (una por imagen) o, con --patron, el id de la toma.
+
+Paquetes de terceros: PIL · Variables de entorno: ninguna · 84 líneas
 
 ### `igualar_color_clip.py`
 
@@ -5183,6 +5815,20 @@ Paquetes de terceros: PIL · Variables de entorno: ninguna · 42 líneas
 > Ejemplo V735: T02 contra T01 crudo, luego el bloque 1 contra el T02 igualado, etc. (la cadena nunca toca el T01).
 
 Paquetes de terceros: cv2, numpy · Variables de entorno: ninguna · 88 líneas
+
+### `montar_base_habla.py`
+
+> Monta la base de un talking head hecho con clips de Flow/Omni (uno por tramo del guion).
+> 
+> Uso (raiz del repo creative; clave ELEVENLABS_API_KEY en .env):
+>   python herramientas/video/montar_base_habla.py <carpeta_clips> <salida.mp4> clipA.mp4 clipB.mp4 ...
+> Por cada clip: STT para saber donde empieza y acaba la voz, recorta cabeza y cola de aire
+> (0,12 s antes de la primera palabra, 0,20 s tras la ultima), iguala el volumen (loudnorm) y
+> concatena sin tocar el audio. Guarda <salida>.cortes.json (inicio de cada clip en el montaje) y
+> mide el salto de imagen en cada union (diferencia media 0-255 entre ultimo y primer fotograma).
+> Salida 720x1280 a 24 fps (la de Omni): es un borrador de comprobacion, no el final.
+
+Paquetes de terceros: PIL · Variables de entorno: ninguna · 60 líneas
 
 ### `paquete_parche_clip.py`
 
@@ -5219,6 +5865,19 @@ Paquetes de terceros: cv2, numpy · Variables de entorno: ninguna · 155 líneas
 
 Paquetes de terceros: PIL, numpy, salida_segura · Variables de entorno: ninguna · 220 líneas
 
+### `qc_clips_stt.py`
+
+> QC de clips de habla (Flow/Omni) contra el guion con ElevenLabs STT.
+> 
+> Uso (desde la raiz del repo creative, clave ELEVENLABS_API_KEY en .env):
+>   python herramientas/video/qc_clips_stt.py <PROMPTS_FLOW.txt> <carpeta_clips> <prefijo> 4 5 6 7
+> Lee de cada bloque '==== CLIP NN' las frases entre comillas (She says, in Spanish: "...") y
+> busca <carpeta_clips>/<prefijo>_C<NN>_v1.mp4 (opcion --v 2 para otra version). Imprime texto
+> oido, palabras que faltan/sobran, inicio y fin de voz y reposo final. Los numeros los normaliza
+> el STT ("3:00 a.m."): se escuchan a mano.
+
+Paquetes de terceros: ninguno · Variables de entorno: QC_VER · 45 líneas
+
 ### `recodificar_edicion.py`
 
 > Recodifica los clips de una carpeta (p. ej. APROBADOS_1080) a un mp4 comodo para EDITAR en Premiere: GOP corto (un fotograma clave cada 12) y tope de bitrate (por defecto 20 Mb/s).
@@ -5239,6 +5898,18 @@ Paquetes de terceros: PIL, numpy, salida_segura · Variables de entorno: ninguna
 
 Paquetes de terceros: ninguno · Variables de entorno: ninguna · 84 líneas
 
+### `rotulo_antes_despues_mov.py`
+
+> Rotulo «antes -> despues» del hook de V791 (clon del original ROVINA R1): caja roja a la izquierda,
+> flecha blanca y caja verde a la derecha, texto blanco condensado en 2 lineas, sobre la mesa.
+> Medido sobre V791_Reference (720x1280): caja roja x142-332 y1074-1148 (196,30,41); verde x404-581 (39,156,75); flecha x345-395.
+> Salida: .mov ProRes 4444 con alfa, estatico durante --dur segundos (como el original).
+> 
+>   python herramientas/video/rotulo_antes_despues_mov.py --izq "AGRANDADA|INFLAMADA" --der "REDUCIDA|NORMAL" --dur 6 --ancho 1080 --alto 1920 --salida V791_rotulo_hook.mov
+>   --png solo escribe el PNG de prueba. Coste: CPU, 0 $.
+
+Paquetes de terceros: PIL · Variables de entorno: ninguna · 37 líneas
+
 ### `rotulo_oferta_mov.py`
 
 > Rotulo de oferta de dos lineas con el estilo del original de V775 (medido en REF/V775_Reference.mp4, seg. 167,3-170,4, y pasado a 1080x1920):
@@ -5250,6 +5921,28 @@ Paquetes de terceros: ninguno · Variables de entorno: ninguna · 84 líneas
 > (--png t x.png saca el fotograma de ese instante para comparar). Si otro original usa otro estilo, hay que medirlo de nuevo. Coste: solo CPU, 0 $.
 
 Paquetes de terceros: PIL, salida_segura · Variables de entorno: ninguna · 87 líneas
+
+### `rotulos_ref_mov.py`
+
+> Renderiza los ROTULOS de un clon (subtítulos en caja y tarjetas de color) en un .mov ProRes 4444 con ALFA, con el estilo MEDIDO en su original.
+> 
+> Para qué sirve: cuando el vídeo se ha generado de cero (tomas limpias, sin rótulos quemados), los subtítulos y los
+> gráficos se ponen encima como una capa transparente: se sueltan en el segundo 0 sobre una pista de arriba y no tocan el
+> montaje. El estilo NO se inventa: se mide en el original con `referencia/medir_rotulos_original.py` y
+> `referencia/medir_caja.py`, y esos números se pasan aquí. En otro anuncio hay que volver a medirlos.
+> 
+> Qué hace cada item del plan:
+>   sub      caja de subtítulo: UN rectángulo redondeado por subtítulo, que abraza sus 1-2 líneas de texto (como el
+>            original), centrada en --cx y a la altura --cy del propio item (el original baja y sube según dónde esté el
+>            producto o la cara). Texto con puntuación y en el tamaño del guion.
+>   tarjeta  tarjeta de headline (la roja de apertura): rectángulo de color con texto claro, tamaño y posición fijos.
+> Ambos aparecen y desaparecen EN SECO en su ini/fin (sin fundido), como el original. Los cambios de cue nunca caen en
+> un hueco: los corta `premiere/cortar_por_cortes.py` contra los cortes de la secuencia.
+> 
+> Uso (desde trabajo/videos/<Vxx>/):
+> …
+
+Paquetes de terceros: PIL, salida_segura · Variables de entorno: ninguna · 155 líneas
 
 ### `seedance_directo.py`
 
@@ -5268,7 +5961,7 @@ Paquetes de terceros: ninguno · Variables de entorno: MAGNIFIC_API_KEY · 103 l
 > Seedance 2.5 Pro por Magnific SIN node (mismo flujo que .claude/skills/ia-drama/scripts/seedance.mjs, en Python). Genera un lote en paralelo.
 > Uso (desde la raiz del repo): python herramientas\video\seedance_lote.py <lote.json> [--solo T10]
 > lote.json = lista de {key, out, prompt, refs:[png...], resolution:"720p", duration:4}. Las refs se citan en el prompt como @Image1, @Image2...
-> Sube cada ref a Magnific (URL temporal), lanza la tarea, espera y baja el mp4 a `out` (si ya existe, lo salta: no se paga dos veces). Sin musica y sin efectos de sonido.
+> Sube cada ref a Magnific (URL temporal), lanza la tarea, espera y baja el mp4 a `out` (si ya existe, lo salta: no se paga dos veces). Sin musica; sin efectos de sonido salvo que el job lleve "sound_effects": true (con true Seedance genera la VOZ del dialogo: sin eso el mp4 sale MUDO).
 > La clave MAGNIFIC_API_KEY se lee del entorno o de la variable de usuario de Windows; nunca se imprime. Coste estimado ~0,55 $/s a 720p (la API no lo devuelve).
 
 Paquetes de terceros: ninguno · Variables de entorno: MAGNIFIC_API_KEY · 80 líneas
@@ -5296,6 +5989,28 @@ Paquetes de terceros: ninguno · Variables de entorno: MAGNIFIC_API_KEY · 60 l�
 
 Paquetes de terceros: PIL, salida_segura · Variables de entorno: ninguna · 129 líneas
 
+### `subs_cajas_original_mov.py`
+
+> Subtítulos en CAJA con el estilo MEDIDO en el original, en un .mov ProRes 4444 con alfa de toda la secuencia.
+> 
+> Para qué sirve: cuando el vídeo se ha generado de cero (tomas limpias, sin rótulos quemados que tapar), los subtítulos se
+> ponen como capa transparente encima del montaje: se suelta en el segundo 0 sobre una pista de arriba y no se toca la
+> secuencia. El estilo no se inventa: se mide en la referencia con `referencia/medir_rotulos_original.py` (dónde están las
+> cajas y su `cy`) y `referencia/medir_caja.py` (caja, rellenos, radio, paso) y esos números se pasan aquí. **Si el
+> original es otro, se vuelve a medir**: los defaults de este fichero son los medidos en V28 (UltimaPeak).
+> 
+> Estilo por defecto (18 dic, sobre V28_Reference.mp4 720x1280 pasado a 1080x1920 x1,5): Arial Bold 60 —calibrado:
+> reproduce el ancho de línea del original dentro de 2,5 px—, texto negro, caja blanca radio 10, relleno lateral 22,
+> vertical 20, paso 88,5. **UNA caja por LÍNEA**, ajustada a su propio ancho y pegada a la otra: así las hace el original.
+> Cada cue va a la `cy` de su corte (el original sube y baja la caja según dónde estén la cara y el producto).
+> 
+> Ajusta (no opcional): los tiempos salen de `premiere/cuerpos_desde_transcripcion.py`. Aquí se comprueba: ningún bloque
+> pasa de `--maxw-caja` y ninguno se sale del cuadro.
+> 
+> …
+
+Paquetes de terceros: PIL, salida_segura · Variables de entorno: ninguna · 148 líneas
+
 ### `subs_karaoke_mov.py`
 
 > Subtitulos «karaoke» (la palabra que suena en amarillo, el resto en blanco) en un .mov con TRANSPARENCIA (ProRes 4444 con alfa), para soltar sobre la secuencia en Premiere.
@@ -5313,7 +6028,7 @@ Paquetes de terceros: PIL, salida_segura · Variables de entorno: ninguna · 129
 > Deja ademas <salida>.ass y <salida>_cues.txt (lista de cues con tiempos, para revisar).
 > Coste: solo CPU, 0 $. El peso lo controla el propio ProRes 4444 (fotogramas casi vacios pesan muy poco).
 
-Paquetes de terceros: ninguno · Variables de entorno: ninguna · 362 líneas
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 369 líneas
 
 ### `subs_original_caja_gris_mov.py`
 
@@ -5340,6 +6055,21 @@ Paquetes de terceros: PIL, salida_segura · Variables de entorno: ninguna · 134
 
 Paquetes de terceros: PIL, salida_segura · Variables de entorno: ninguna · 220 líneas
 
+### `subs_palabra_mov.py`
+
+> Subtitulos de UNA PALABRA en amarillo, copia del estilo del original de V810 (Resilia R129), en un .mov ProRes 4444 con transparencia para soltar sobre Premiere.
+> Medido sobre V810_Reference.mp4 (720x1280, 30 fps) y escalado a 1080x1920 (x1,5):
+>   - una sola palabra a la vez, MAYUSCULAS, sin signos (solo el apostrofe), centrada: relleno amarillo E2FC02 (R226 G252 B2), contorno negro ~9 px, sombra suave debajo.
+>   - altura de mayuscula 55,5 px (37 px en 720), linea de base en y=979,5 (653 en 720), centro del texto al 49,6 % de la altura.
+>   - fuente: la que mejor casa con el original por forma y proporcion es Inter Tight Black (REALIZE 5,63 y DON'T 4,25 de ancho/alto frente a 5,5 y 4,2 medidos).
+>   - animacion pop-in en cada palabra: escala 1,40 -> 0,87 -> 1,03 -> 1,0 en los 4 primeros fotogramas (al ritmo del original) y se queda.
+>   - la palabra se mantiene hasta que empieza la siguiente; si hay una pausa larga se quita 0,15 s despues de acabar.
+> Texto = el guion (manda el guion); TIEMPOS = los de la transcripcion de Premiere ya convertidos a tiempo de secuencia (json con words[start,end]).
+> Uso (raiz del repo): python herramientas/video/subs_palabra_mov.py --guion guion_texto.txt --stt stt_seq.json --dur 95.56 --fps 25 --salida <carpeta>/V810_ES_subs_original.mov
+> Coste: solo CPU, 0 $.
+
+Paquetes de terceros: PIL, numpy · Variables de entorno: ninguna · 92 líneas
+
 ### `subs_pildora_mov.py`
 
 > Subtitulos en PILDORA con el estilo del original de V775 (medido sobre su referencia y sobre un fotograma 1080x1920): texto blanco Montserrat Bold 60,
@@ -5353,11 +6083,35 @@ Paquetes de terceros: PIL, salida_segura · Variables de entorno: ninguna · 220
 
 Paquetes de terceros: PIL, salida_segura · Variables de entorno: ninguna · 130 líneas
 
-### `v735_qc_bloques.py`
+### `subs_texto_mov.py`
 
-> (sin docstring)
+> Subtitulos de texto blanco con contorno negro (sin caja) en un .mov ProRes 4444 con alfa, desde un .srt. Todo parametrizado para copiar el estilo
+> medido de un original (V812: Poppins Medium 41, contorno 3, centro al 67,6 % de la altura, paso 42,5, ancho max 460, sobre 720x1280; todo se escala por ancho/720).
+> Cambio de cue = salto limpio. Una linea; si no cabe en --maxw pasa a dos (primera linea lo mas llena posible).
+> Uso (raiz del repo):
+>   python herramientas/video/subs_texto_mov.py --srt x.srt --salida x.mov --dur 125.72 --fps 25 --ancho 1080 --alto 1920 [--fuente Poppins-Medium.ttf --tam 41 --contorno 3 --cy 0.6758 --paso 42.5 --maxw 560]
+>   --png prueba.png --texto-prueba "frase"  -> solo un PNG de prueba.
+> Coste: 0 $ (CPU).
 
-Paquetes de terceros: v735_api · Variables de entorno: ninguna · 19 líneas
+Paquetes de terceros: PIL, salida_segura · Variables de entorno: ninguna · 72 líneas
+
+### `tira_toma.py`
+
+> Tira de revisión de una TOMA generada: el fotograma base | la toma en los segundos del acting.
+> 
+> Sirve para mirar, de un vistazo y en una sola imagen: el fotograma aprobado (la imagen 1 que se
+> pasó al motor) | la toma generada en los momentos que mandan los tiempos del acting (habla, entra,
+> transferencia, trago...). Es lo que hay que abrir antes de decir «esta toma funciona» o de reintentar.
+> 
+> Uso (desde la carpeta del proyecto, p. ej. trabajo/videos/cayenne/V28/):
+>     python ../../../../herramientas/video/tira_toma.py TAKES/T01_v1.mp4         --base TOMAS/APROBADAS/S_T01.png --segundos 0.1,1.2,2.0,2.6,3.0,3.4,3.9,4.4,4.8         --etiquetas "habla|baja|remueve|entra|handoff|mastica|traga|bebe" --alto 400
+> 
+> - `--base` es opcional: sin él, solo la toma.
+> - `--dos <mp4>` añade los mismos segundos de otro vídeo (la referencia, u otra versión de la toma).
+> - `--etiquetas` con `|` entre etiquetas, una por segundo; sin ella salen los segundos.
+> - Salida: STILLS/tiras/<toma>_tira.jpg (o la que se pase con `--salida`). Imprime la ruta.
+
+Paquetes de terceros: PIL · Variables de entorno: ninguna · 89 líneas
 
 ### `verificar_subs_cortes.py`
 
@@ -5371,8 +6125,32 @@ Paquetes de terceros: v735_api · Variables de entorno: ninguna · 19 líneas
 
 Paquetes de terceros: numpy · Variables de entorno: ninguna · 50 líneas
 
+### `vo_tiempos_tomas.py`
+
+> Mide la cadencia del habla de cada toma (ElevenLabs Text to Dialogue) y calcula la duracion del clip Omni.
+> Uso (desde la raiz del repo): python herramientas/video/vo_tiempos_tomas.py <carpeta_proyecto> <voice_id> [factor] [claves T##...]
+> Entrada: <carpeta_proyecto>/TAKES/vo/plan_tomas.json = [{"k":"T01","ini":0.0,"fin":6.17,"texto":"..."}, ...]
+> Salida: <carpeta_proyecto>/TAKES/vo/tiempos_tomas.tsv y mp3 por toma (solo para MEDIR; no van al video).
+> Duracion = ceil(factor x habla + 0,3), 3-10 s (protocolo V735: factor 0,75). Calibrar el factor con el STT de los clips reales.
+> La clave se lee del .env del repo; nunca se imprime.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 29 líneas
+
 
 ## herramientas/voz
+
+### `ajustar_vo_a_referencia.py`
+
+> Ajusta un VO de ElevenLabs Text to Dialogue (con tiempos) al ritmo de una referencia, frase a frase, SIN cambiar de tono:
+> recorta cada frase (sin la etiqueta de acting ni la pausa), la acelera con rubberband (pitch intacto) solo lo necesario y la recoloca
+> con los huecos de la referencia. Entrega el VO ajustado, el natural recortado (sin intro) y una tabla de tiempos.
+> Uso (raiz del repo creative):
+>   python herramientas/voz/ajustar_vo_a_referencia.py <X.tiempos.json> <X.mp3> <referencia_frases.json> <salida_dir> <prefijo> [--k=1.15] [--max=1.22] [--hueco-min=0.22]
+> referencia_frases.json = [{"t0": seg, "t1": seg}, ...] una por frase (la del audio original). La 1a entrada del dialogo es la linea de prueba y se descarta.
+> --k: cuanto mas largo se permite el espanol que el original (1.15 = 15 %). --max: tope de aceleracion por frase (>1.25 suena a prisa artificial).
+> Escribe <prefijo>_ajustado.wav/.mp3, <prefijo>_natural.mp3 (todas las frases pegadas sin intro, sin tocar) y <prefijo>_tiempos.json.
+
+Paquetes de terceros: ninguno · Variables de entorno: ninguna · 52 líneas
 
 ### `cambiar_voz.py`
 

@@ -16,7 +16,7 @@ Resumen de las reglas esenciales. La versión completa y fechada está en `REGLA
 8. **Vídeo: Omni 1.2 Flash por API a 360p**; al aprobar, escalado a 1080 con **2xNomosUni + lanczos** (ComfyUI «upscale basic»). SeedVR2, Minimax H3 y Wan low-ram se probaron y descartaron. (`regla-escalado-nomos-upscale-basic`, `escalado-wan-lowram-descartado`)
 9. **Planos complejos o bloqueados**: Seedance 2.5 Pro (Magnific) + voice changer de ElevenLabs. **Producto**: Flow, a mano. (`norma-planos-complejos-seedance`) Nota: en V561 el voice changer sobre Omni no gustó; en V565 sobre Seedance sí. Depende del caso.
 10. **Los paquetes de producto ya se generan a 1080 y no se reescalan.** (`regla-no-reescalar-paquetes-1080`)
-11. **Aprobados**: se copian y escalan solos a `APROBADOS_1080/<Vxx>_T##.mp4`; tomas extra `-ext1`; nada se borra, lo viejo va a `_retirados/`. (`regla-aprobados-1080-automatico`)
+11. **Aprobados**: se copian y escalan solos a `APROBADOS_1080/<Vxx>_T##.mp4`; tomas extra `-ext1`; nada se borra, lo viejo va a `_retirados/`. (`regla-aprobados-1080-automatico`) **El escalado automático es un interruptor de la barra (`Escalado auto`): apagado, al aprobar no se escala y se lanza con «Escalar todos», en secuencia** (así se trabaja cuando Claude ocupa la VRAM).
 12. **Los cortes los confirma una persona con su editor**, no la detección automática, que es solo una ayuda. Anton lo hace con el **MCP de Premiere** (opcional y personal); los demás pueden usar CapCut u otro programa. (`regla-cortes-los-de-premiere`, regla personal de Anton)
 
 ## Cómo se escribe un prompt

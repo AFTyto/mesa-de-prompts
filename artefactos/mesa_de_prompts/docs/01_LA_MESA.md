@@ -63,7 +63,7 @@ Cada toma es una tarjeta con estos campos principales:
 
 - **Editar y aprobar el prompt**. Hasta que no se aprueba, no se genera.
 - **Ver cada resultado al lado del original**: un solo play, ±1 fotograma, velocidad, audio, pantalla completa de los dos o solo de la generación al 100 %.
-- **Aprobar o corregir** cada resultado, con nota. Un resultado aprobado se copia y escala solo a `APROBADOS_1080/`.
+- **Aprobar o corregir** cada resultado, con nota. Un resultado aprobado se copia y escala solo a `APROBADOS_1080/` **si el interruptor «Escalado auto» de la barra está encendido**. Apagado (se usa cuando se trabaja con Claude, que ocupa la VRAM): al aprobar no se escala nada y el botón **«Escalar todos»** los escala a todos en secuencia, uno detrás de otro, cuando la GPU esté libre.
 - **Subir un clip hecho a mano en Flow** (se guarda sin recomprimir y entra ya aprobado).
 - **«Pedir a Claude»**: deja un pedido (Seedance u Omni) que Claude lista con `pedidos.py` cuando Anton dice «genera los pedidos».
 - **Cabecera**: «GASTO TOTAL ≈ $… (Omni · Seedance) · Flow N créditos · Omni hoy N peticiones». Solo informa; no bloquea nada.
@@ -78,5 +78,5 @@ no pisa `V565_T21.mp4`. Esto es deliberado.
 ## Datos útiles del servidor
 
 - Puerto 8765, solo en 127.0.0.1 (nada sale de la PC).
-- Rutas internas: `/api/state` (todo), `/api/doc/<ruta>` (leer y guardar una tarjeta), `/api/subir` (subir un clip), `/api/mapa-imagen` (mapa de planos).
-- Cuando se guarda una tarjeta con un resultado aprobado, el servidor llama a `aprobados.py` para escalar y copiar a `APROBADOS_1080/`.
+- Rutas internas: `/api/state` (todo), `/api/doc/<ruta>` (leer y guardar una tarjeta), `/api/subir` (subir un clip), `/api/mapa-imagen` (mapa de planos), `/api/escalado` (interruptor del escalado automático), `/api/escalar-todos` (escalar en secuencia).
+- Cuando se guarda una tarjeta con un resultado aprobado, el servidor llama a `aprobados.py` para escalar y copiar a `APROBADOS_1080/` — **salvo que el interruptor «Escalado auto» esté apagado** (`~/.mesa_prompts/escalado.json`, es de la PC, no del proyecto). Con él apagado, el botón «Escalar todos» de la barra lanza `aprobados.escalar_todos`: repasa las tarjetas en orden de la secuencia, UNA DETRAS DE OTRA, y salta lo que ya está hecho. Va contando en `_mesa_local/escalada_estado.json` y la barra lo muestra.

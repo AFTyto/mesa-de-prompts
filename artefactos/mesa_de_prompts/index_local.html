@@ -67,6 +67,16 @@ header.top>.progress{flex:1 1 480px;justify-content:flex-end}
 #topbar .tile{min-height:0}
 .tbtools{display:flex;gap:6px;flex:none;align-items:center}
 .tbtools button,.tbtools .chip{min-height:30px;padding:3px 10px;font-size:13px}
+/* interruptor de ESCALADO (barra superior): encendido = se escala al aprobar; apagado = solo con el boton «Escalar todos» */
+.sw{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);cursor:pointer;white-space:nowrap}
+.sw .swt{width:32px;height:16px;border-radius:999px;background:var(--line);position:relative;flex:none;transition:background .18s}
+.sw .swt::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--ink);transition:transform .18s}
+.sw[aria-checked="true"]{color:var(--ink);border-color:var(--ok)}
+.sw[aria-checked="true"] .swt{background:var(--ok)}
+.sw[aria-checked="true"] .swt::after{transform:translateX(16px)}
+.sw .st{font-weight:600}
+#btnescalar,#escchip{white-space:nowrap}#escchip{max-width:190px;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+@media(max-width:1100px){.sw .lb{display:none}}
 #tbdot{border:1px solid var(--line);white-space:nowrap}#tbdot.off{color:var(--bad);border-color:var(--bad);font-weight:600}
 #topbar .epanel{margin:6px 0 0;gap:6px;flex-wrap:nowrap;overflow-x:auto;align-items:center;scrollbar-width:none}
 #topbar .epanel .tile{flex:none}#topbar .epanel .tile.static{display:none}#topbar .epanel .acts{flex:none;flex-wrap:nowrap}
@@ -282,6 +292,7 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
 <script>
 (function(){
   var db=null, items=[], cfg={aditivos:[],fases:[],personajes:[]}, fase=null, sel=null, refIdx={}, saveT={}, loaded=false;
+  var esc={auto:true,pend:0,st:null};   /* escalado: interruptor del PC (auto / manual) y lo que va contando la escalada */
   var $=function(s,e){return (e||document).querySelector(s)};
   function h(tag,props,kids){var n=document.createElement(tag);props=props||{};
     for(var k in props){if(k==='text')n.textContent=props[k];else if(k==='class')n.className=props[k];
@@ -322,7 +333,7 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
     if(it.estado==='corregir')return {txt:'Prompt: pide cambios',cls:'corregir',hint:'Prompt con cambios pedidos: Claude lo reescribe y vuelve a aprobarse.'};
     var rs=it.resultados||[],ok=rs.filter(function(r){return r.estado==='aprobado'});
     if(ok.length){var r=ok[ok.length-1];
-      if(!it.final)return {txt:'Clip aprobado · falta pasarlo a 1080 aprobados',cls:'pendiente',hint:it.aprobados_aviso||'Clip aprobado: se está escalando y copiando a APROBADOS_1080 con el nombre de la secuencia.'};
+      if(!it.final)return {txt:'Clip aprobado · falta pasarlo a 1080 aprobados',cls:'pendiente',hint:it.aprobados_aviso||(esc.auto?'Clip aprobado: se está escalando y copiando a APROBADOS_1080 con el nombre de la secuencia.':'Escalado automático APAGADO: el clip está aprobado y sin escalar. Cuando la GPU esté libre, pulsa «Escalar todos» en la barra: los escala uno detrás de otro.')};
       return {txt:'Toma terminada',cls:'aprobado',hint:'Toma terminada: copiada a '+it.final+'.'}}
     if(it.pedido_motor&&!ok.length)return {txt:'Pedido a Claude · '+(it.pedido_motor==='seedance'?'Seedance':'Omni'),cls:'pendiente',hint:'Le pediste a Claude generar esta toma: dile «genera los pedidos».'};
     if(it.gen_estado==='generando')return {txt:'Prompt aprobado · generando clip',cls:'pendiente',hint:'Claude está generando el clip.'};
@@ -1137,15 +1148,18 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
   function setBanner(t){var b=$('#banner');b.textContent='';if(t)b.appendChild(h('div',{class:'banner',text:t}))}
   var to=setTimeout(function(){if(!loaded){setBanner('La base no responde. Si no aparecen piezas, recarga la pagina.');renderDetail()}},10000);
   function boot(){
-    var stamp=null;
+    var stamp=null;var fallosPull=0;
     function post(path,op,data){return fetch('/api/doc/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:op,data:data})})
       .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})})}
     db={doc:function(path){return{update:function(p){window.__lastEdit=Date.now();return post(path,'update',p)},set:function(p){window.__lastEdit=Date.now();return post(path,'set',p)}}}};
     function pull(){
       if(Date.now()-(window.__lastEdit||0)<2500)return;
       fetch('/api/state',{cache:'no-store'}).then(function(r){return r.json()}).then(function(s){
+        fallosPull=0;
         if(!window.__saveErr)setBanner('');
         renderLanz(s.lanzador,(s.config||{}).lanzador||{},s.ahora);
+        var ec=s.escalado||{}, ea=s.escalada||null;
+        esc.auto=!!ec.automatico;esc.pend=ec.pendientes||0;esc.st=ea;esc.stTs=ea&&ea.ts?ea.ts:0;pintaEsc();
         if(s.stamp===stamp)return;stamp=s.stamp;
         items=s.items;cfg.aditivos=s.config.aditivos||[];cfg.fases=s.config.fases||[];cfg.personajes=s.config.personajes||[];
         loaded=true;clearTimeout(to);refresh()
@@ -1213,9 +1227,39 @@ textarea.mini{min-height:62px;resize:vertical;font-size:14px}
     if(!confirm((gen?'Hay '+gen+' pieza(s) generándose: se detendrán las tandas de Claude y se perderá lo que no haya terminado.\n\n':'')+'¿Apagar la mesa y todo lo que corre en segundo plano?'))return;
     ulog('clic',{l:'Apagar mesa'});ulFlush();fetch('/api/apagar',{method:'POST'}).catch(function(){});document.body.innerHTML='<p style="padding:30px;font:16px sans-serif">Mesa apagada. Para volver a abrirla: ABRIR_MESA.bat</p>'}});
   var nb=h('button',{class:'ghost',type:'button',id:'btnnota',title:'Nota de uso (F8): lo que sobra, falta o falla',text:'📝 Nota',onclick:ulNota});
+  /* ---- ESCALADO: interruptor del PC + boton para escalarlo en secuencia ----
+     Interruptor ENCENDIDO (el comportamiento de siempre): al aprobar un clip la mesa lo escala a 1080 y lo copia sola a APROBADOS_1080.
+     Interruptor APAGADO: al aprobar NO se escala nada. Es lo que se usa cuando se trabaja con Claude, que ocupa la VRAM.
+     El boton escala TODOS los que faltan, UNO DETRAS DE OTRO (nunca a la vez: pelearian por la GPU); esta desactivado con el
+     interruptor encendido. Es un ajuste del PC (queda en ~/.mesa_prompts/escalado.json), no de este proyecto. */
+  function fetchJ(path,body){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})
+    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})})}
+  var swE=h('button',{class:'sw',type:'button',role:'switch','aria-checked':'true','aria-label':'Escalado automático al aprobar un clip',id:'swescalado',title:'ESCALADO AUTOMÁTICO (es del PC, no de este proyecto). ENCENDIDO: al aprobar un clip se escala a 1080 y se copia solo a APROBADOS_1080. APAGADO: al aprobar no se escala nada y lo lanzas tú con el botón de al lado. Apágalo mientras trabajes con Claude: él ya ocupa toda la VRAM.'},[h('span',{class:'lb',text:'Escalado'}),h('span',{class:'swt'}),h('span',{class:'st',text:'AUTO'})]);
+  var btnE=h('button',{class:'ghost',type:'button',id:'btnescalar',text:'Escalar todos',title:'Escala ahora, UNO DETRÁS DE OTRO, todos los clips aprobados que falten en APROBADOS_1080. Los que ya están hechos se saltan.'});
+  var chipE=h('span',{class:'chip',id:'escchip',style:'display:none'});
+  function pintaEsc(){var b=$('#swescalado'),e=$('#btnescalar'),c=$('#escchip');if(!b||!e)return;
+    b.setAttribute('aria-checked',esc.auto?'true':'false');var st1=$('.st',b);if(st1)st1.textContent=esc.auto?'AUTO':'APAGADO';
+    var st=esc.st||{},run=!!st.running;
+    e.disabled=esc.auto||run;
+    e.title=esc.auto?'Está desactivado porque el escalado automático está encendido: cada clip aprobado se escala solo. Apaga el interruptor para escalar tú cuando quieras, en secuencia.':'Escala ahora, UNO DETRÁS DE OTRO, todos los clips aprobados que faltan'+(esc.pend?' ('+esc.pend+')':'')+'. Los que ya están hechos se saltan.';
+    var cnt=st.total?(' ('+(st.i||0)+'/'+st.total+')'):'';
+    e.textContent=run?('Escalando…'+cnt):('Escalar todos'+(esc.pend?' ('+esc.pend+')':''));
+    if(!c)return;
+    var txt='',tit='';
+    if(run){var it=items.filter(function(x){return x.id===st.toma})[0];var paso=(it&&it.escalando&&it.escalando.paso)||'';txt='Escalando'+(st.total?' '+(st.i||0)+'/'+st.total:'')+(st.toma?' · '+st.toma:'');tit='Escalada en secuencia (uno detrás de otro): '+(st.toma||'')+' · '+(paso||st.estado||'')}
+    else if(st.estado==='terminado'&&esc.stTs&&Date.now()/1000-esc.stTs<120){txt='Escalada: '+(st.escalados||0)+' a 1080 · '+(st.al_dia||0)+' al día'+(st.errores&&st.errores.length?' · errores '+st.errores.length:'');tit='Escalada terminada: '+(st.escalados||0)+' clips pasados a APROBADOS_1080, '+(st.al_dia||0)+' ya estaban hechos'+(st.sin_clip?', '+st.sin_clip+' sin clip aprobado':'')+(st.errores&&st.errores.length?', errores en '+st.errores.join(', '):'')}
+    if(txt){c.style.display='';c.textContent=txt;c.title=tit}else{c.style.display='none';c.textContent='';c.title=''}
+  }
+  swE.addEventListener('click',function(){var v=!esc.auto;
+    fetchJ('/api/escalado',{automatico:v}).then(function(j){esc.auto=!!j.automatico;pintaEsc()}).catch(function(err){alert('No se pudo cambiar el escalado automático: '+err.message)})});
+  btnE.addEventListener('click',function(){if(btnE.disabled)return;
+    fetchJ('/api/escalar-todos',{}).then(function(){esc.st={running:true,i:0,total:0,estado:'empezando'};esc.stTs=Date.now()/1000;pintaEsc();if(window.__pull)window.__pull()})
+      .catch(function(err){if(chipE){chipE.style.display='';chipE.textContent=err.message||'No se pudo lanzar el escalado'}})});
   /* barra superior: Nota, estado de la conexion con la mesa y Apagar; avisa si el servidor deja de responder */
   var dot=h('span',{id:'tbdot',class:'chip',title:'La mesa está conectada con su servidor local'},['● ',h('span',{class:'tt',text:'Conectada'})]);function dotTxt(on){dot.className=on?'chip':'chip off';dot.textContent='';dot.appendChild(document.createTextNode('● '));dot.appendChild(h('span',{class:'tt',text:on?'Conectada':'Desconectada'}))}
-  (function(){var tb=document.getElementById('tbtools');if(tb){tb.insertBefore(dot,tb.firstChild);tb.insertBefore(nb,document.getElementById('tema'));tb.appendChild(apb)}
+  (function(){var tb=document.getElementById('tbtools');if(tb){tb.insertBefore(dot,tb.firstChild);
+    tb.insertBefore(chipE,document.getElementById('tema'));tb.insertBefore(btnE,chipE);tb.insertBefore(swE,btnE);
+    tb.insertBefore(nb,document.getElementById('tema'));tb.appendChild(apb);pintaEsc()}
     var fallos=0;setInterval(function(){fetch('/api/proyectos',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;fallos=0;dotTxt(true);dot.title='La mesa está conectada con su servidor local'}).catch(function(){fallos++;if(fallos>=2){dotTxt(false);dot.title='El servidor de la mesa no responde. Si lo apagaste, vuelve a abrirla con ABRIR_MESA.bat; si no, avisa a Claude.'}})},5000);
     function tbh(){var t=document.getElementById('topbar');if(t)document.documentElement.style.setProperty('--tbh',t.offsetHeight+'px')}
     tbh();window.addEventListener('resize',tbh);try{new ResizeObserver(tbh).observe(document.getElementById('topbar'))}catch(e){}})();

@@ -6,6 +6,9 @@ Abre http://127.0.0.1:8765 en el navegador.
 
 Datos:  <proyecto>/_mesa_local/items/<id>.json   (una pieza por fichero, los mismos campos que la mesa antigua)
         <proyecto>/_mesa_local/config/{aditivos,fases,personajes}.json   ({"lista": [...]})
+        <proyecto>/_mesa_local/escalada_estado.json   (va contando el «Escalar todos» en curso)
+        ~/.mesa_prompts/escalado.json   ({"automatico": true|false}) interruptor DEL PC para el escalado a 1080:
+                apagado = al aprobar no se escala nada; se lanza con el boton «Escalar todos» de la barra, en secuencia.
 Medios: cualquier ruta relativa de una pieza (ref/..., res/..., TOMAS/B/T48_B_v1.png, VIDEOS/x.mp4) se sirve de
         <proyecto>/_mesa_local/media/<ruta> y, si no esta, de <proyecto>/<ruta>. Con soporte de Range (videos).
 Claude (u otro script) puede editar los .json directamente: la pagina se refresca sola en 2-3 s.
@@ -41,6 +44,90 @@ def escribir(p, obj):
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=2)
     os.replace(tmp, p)
+
+
+# ---------------------------------------------------------------- escalado ------------------------------------------------------------------
+# El escalado a 1080 (aprobados.py) usa la GPU. Es un interruptor DEL PC, no del proyecto: si esta apagado, al
+# aprobar un clip no se escala nada (el clip se queda aprobado y sin pasar a APROBADOS_1080) y es el boton
+# «Escalar todos» de la barra quien los procesa en secuencia, uno detras de otro. Se usa apagado cuando
+# Claude esta ocupando la VRAM. Estado: ~/.mesa_prompts/escalado.json (fuera del repo; no hay claves).
+PREFS_ESCALADO = Path.home() / ".mesa_prompts" / "escalado.json"
+ESCALADA = {"running": False}          # una sola escalada a la vez en este servidor
+
+
+def escalado_automatico():
+    try:
+        return bool(leer(PREFS_ESCALADO).get("automatico", True))
+    except Exception:
+        return True          # sin fichero: el comportamiento de siempre (escalar al aprobar)
+
+
+def cambiar_escalado_automatico(v):
+    PREFS_ESCALADO.parent.mkdir(parents=True, exist_ok=True)
+    escribir(PREFS_ESCALADO, {"automatico": bool(v), "cambiado": int(__import__("time").time())})
+    return escalado_automatico()
+
+
+def pendiente_video(d):
+    """Tarjeta de video con un clip aprobado que TODAVIA no se ha pasado a APROBADOS_1080 (cuenta barata: solo el json)."""
+    if not re.fullmatch(r"V_T\d+(?:_H\d+|_VO)?", str(d.get("id", ""))):
+        return False
+    for r in d.get("resultados") or []:
+        if isinstance(r, dict) and r.get("estado") == "aprobado" and str(r.get("path", "")).lower().endswith((".mp4", ".mov", ".webm")) and not r.get("final"):
+            return True
+    return False
+
+
+def estado_escalada(datos):
+    """Lo que va contando la escalada en curso (_mesa_local/escalada_estado.json). No entra en el sello: cambia cada pocos segundos."""
+    p = Path(datos) / "escalada_estado.json"
+    if not p.exists():
+        return None
+    try:
+        d = leer(p)
+    except Exception:
+        return None
+    d["running"] = ESCALADA["running"]
+    return d
+
+
+def lanzar_escalada(mesa, puerto):
+    """Escala EN SECUENCIA todas las tomas con clip aprobado (las al dia se saltan). Devuelve False si ya hay una en curso."""
+    if ESCALADA["running"]:
+        return False
+    ESCALADA["running"] = True
+    archivo = mesa.datos / "escalada_estado.json"
+    servidor = "http://127.0.0.1:%d" % puerto
+
+    def avisa(d):
+        try:
+            escribir(archivo, dict(d, ts=int(__import__("time").time())))
+        except Exception:
+            pass
+
+    def _t():
+        try:
+            sys.path.insert(0, str(AQUI))
+            from aprobados import escalar_todos
+            r = escalar_todos(mesa.proyecto, servidor, avisa)   # el primer aviso (con el total) lo da la propia funcion
+            avisa({"i": r["tomas"], "total": r["tomas"], "estado": "terminado",
+                   "escalados": len(r["escalados"]), "al_dia": r["al_dia"], "sin_clip": r["sin_clip"],
+                   "errores": r["errores"]})
+            print("[escalada]", r["tomas"], "tomas ·", len(r["escalados"]), "escaladas ·", r["al_dia"], "al dia",
+                  ("· errores " + ",".join(r["errores"])) if r["errores"] else "", flush=True)
+            try:
+                import uso_log
+                uso_log.log("escalada", proyecto=mesa.proyecto, origen="servidor",
+                            tomas=r["tomas"], escalados=len(r["escalados"]), al_dia=r["al_dia"], errores=len(r["errores"]))
+            except Exception:
+                pass
+        except Exception as e:
+            avisa({"i": 0, "total": 0, "estado": "error", "msg": str(e)[:200]})
+            print("[escalada] error", e, flush=True)
+        finally:
+            ESCALADA["running"] = False
+    threading.Thread(target=_t, daemon=True).start()
+    return True
 
 
 class Mesa:
@@ -88,7 +175,9 @@ class Mesa:
                 lan = leer(pe)
             except Exception:
                 pass
-        return {"items": items, "config": cfg, "stamp": str(stamp), "lanzador": lan, "ahora": __import__("time").time()}
+        esc_cfg = {"automatico": escalado_automatico(), "pendientes": sum(1 for d in items if pendiente_video(d))}
+        return {"items": items, "config": cfg, "stamp": str(stamp), "lanzador": lan,
+                "escalado": esc_cfg, "escalada": estado_escalada(self.datos), "ahora": __import__("time").time()}
 
     def escribir_doc(self, ruta, op, data):
         m = re.fullmatch(r"(items|config)/([A-Za-z0-9_.\-]+)", ruta)
@@ -267,6 +356,38 @@ class Mesa:
         return None
 
 
+class _RfileContada:
+    """Envuelve la lectura del cuerpo de una peticion para saber CUANTO se ha leido.
+
+    Con protocol_version = HTTP/1.1 la conexion sigue abierta despues de responder: si un endpoint
+    responde sin leer el cuerpo que anuncia el cliente, esos bytes se leen como la SIGUIENTE peticion
+    y el servidor contesta un 501 con una linea rara). El servidor usa esto para descartar lo que
+    sobra, sin cambiar como leen los endpoints.
+    """
+
+    def __init__(self, f):
+        self.f = f
+        self.leido = 0
+
+    def read(self, n=-1):
+        b = self.f.read(n)
+        self.leido += len(b)
+        return b
+
+    def read1(self, n=-1):
+        b = self.f.read1(n)
+        self.leido += len(b)
+        return b
+
+    def readline(self):
+        b = self.f.readline()
+        self.leido += len(b)
+        return b
+
+    def __getattr__(self, k):
+        return getattr(self.f, k)
+
+
 class Handler(BaseHTTPRequestHandler):
     mesa = None
     protocol_version = "HTTP/1.1"
@@ -364,6 +485,30 @@ class Handler(BaseHTTPRequestHandler):
     do_HEAD = do_GET
 
     def do_POST(self):
+        # envuelve la lectura del cuerpo: si el endpoint no se lo come entero, se descarta aqui para no envenenar la conexion
+        try:
+            declarado = int(self.headers.get("Content-Length", "0"))
+        except Exception:
+            declarado = 0
+        rfile, self.rfile = self.rfile, _RfileContada(self.rfile)
+        try:
+            self._handle_post()
+        finally:
+            sobra = declarado - getattr(self.rfile, "leido", 0)
+            self.rfile = rfile
+            if sobra > 0:
+                try:
+                    while sobra > 0:
+                        b = rfile.read(min(1 << 16, sobra))
+                        if not b:
+                            break
+                        sobra -= len(b)
+                except Exception:
+                    self.close_connection = True
+            if (self.headers.get("Transfer-Encoding") or "").lower() != "":
+                self.close_connection = True   # cuerpo por trozos: BaseHTTPRequestHandler no lo desenrolla, mejor cerrar
+
+    def _handle_post(self):
         u = urlparse(self.path)
         if u.path == "/api/apagar":
             # boton «Apagar mesa»: crea _mesa_local/STOP (para las tandas de generar_tomas.py), responde y mata el servidor con todos sus procesos hijos
@@ -428,11 +573,26 @@ class Handler(BaseHTTPRequestHandler):
                 n = int(self.headers.get("Content-Length", "0"))
                 c = json.loads(self.rfile.read(n).decode("utf-8"))
                 real, nv = self.mesa.promover(str(c.get("item", "")), int(c.get("v", 0)))
-                from aprobados import sincronizar_en_hilo
-                sincronizar_en_hilo(self.mesa.proyecto, real)
+                if escalado_automatico():
+                    from aprobados import sincronizar_en_hilo
+                    sincronizar_en_hilo(self.mesa.proyecto, real)
             except Exception as e:
                 return self._json({"error": str(e)}, 400)
             return self._json({"ok": True, "toma": real, "v": nv})
+        if u.path == "/api/escalado":
+            # interruptor del PC: automatico = se escala al aprobar; apagado = solo con el boton «Escalar todos»
+            try:
+                n = int(self.headers.get("Content-Length", "0"))
+                c = json.loads(self.rfile.read(n).decode("utf-8"))
+                v = cambiar_escalado_automatico(bool(c.get("automatico")))
+            except Exception as e:
+                return self._json({"error": str(e)}, 400)
+            return self._json({"ok": True, "automatico": v})
+        if u.path == "/api/escalar-todos":
+            # escala en secuencia (una detras de otra) todas las tomas con clip aprobado; las al dia se saltan
+            if not lanzar_escalada(self.mesa, self.server.server_address[1]):
+                return self._json({"error": "ya hay una escalada en curso"}, 409)
+            return self._json({"ok": True})
         if u.path == "/api/uso":
             # eventos de uso de la pagina (clics, cambios, errores, controles ofrecidos, notas): solo etiquetas y longitudes, nunca contenido
             try:
@@ -512,8 +672,10 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass
             mm = re.fullmatch(r"items/(V_T\d+(?:_H\d+|_VO)?)", ruta)   # tambien las variantes de hook (V_T01_H3)
-            if mm and not sin_sync and isinstance(data, dict) and "resultados" in data:
+            if mm and not sin_sync and isinstance(data, dict) and "resultados" in data and escalado_automatico():
                 # un clip aprobado (o subido desde Flow) pasa solo a APROBADOS_1080/<Vxx>_T##.mp4 (aprobados.py)
+                # Con el interruptor «Escalado auto» apagado NO se escala: se queda aprobado y lo procesa
+                # el boton «Escalar todos», en secuencia, cuando la GPU este libre.
                 sys.path.insert(0, str(AQUI))
                 from aprobados import sincronizar_en_hilo
                 sincronizar_en_hilo(self.mesa.proyecto, mm.group(1))
@@ -622,6 +784,8 @@ def main():
         return
     url = f"http://127.0.0.1:{a.puerto}"
     print(f"Mesa de prompts local: {url}   (proyecto: {Handler.mesa.proyecto})   Ctrl+C para cerrar")
+    print("Escalado automatico (al aprobar): " + ("ENCENDIDO" if escalado_automatico() else "APAGADO, se escala con el boton «Escalar todos» de la barra")
+          + "  - interruptor en la barra superior de la mesa")
     try:
         (Handler.mesa.proyecto / "_mesa_local" / "STOP").unlink()  # un STOP de una parada anterior no debe bloquear la nueva sesion
     except Exception:

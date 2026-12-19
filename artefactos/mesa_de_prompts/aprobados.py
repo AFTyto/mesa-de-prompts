@@ -11,9 +11,11 @@ Cuando un clip queda APROBADO en la mesa (o Anton sube uno hecho en Flow, que en
       hasta 8 s -> ProRes 422 HQ · hasta 12 s -> ProRes 422 · mas de 12 s -> ProRes 422 LT.
     TAKES_1080/ conserva el escalado en mp4 (intermedio); lo que se monta es APROBADOS_1080/*.mov. Los .mp4 antiguos ya recodificados se respetan mientras esten al dia.
   - si Anton cambia la version aprobada, la carpeta se actualiza; si deja de haber clip aprobado, el archivo viejo pasa a APROBADOS_1080/_retirados/ (no se borra nada).
-Lo llama el servidor de la mesa tras guardar una tarjeta V_T## y se puede lanzar a mano (desde trabajo/videos/<Vxx>/):
-  python <repo>\herramientas\artefactos\mesa_de_prompts\aprobados.py --todo        (revisa todas las tarjetas)
+Lo llama el servidor de la mesa tras guardar una tarjeta V_T## (SOLO si el interruptor «Escalado auto» de la barra esta encendido;
+ver `escalado_automatico` en servidor_local.py) y se puede lanzar a mano (desde trabajo/videos/<Vxx>/):
+  python <repo>\herramientas\artefactos\mesa_de_prompts\aprobados.py --todo        (todas las tarjetas, UNA DETRAS DE OTRA)
   python <repo>\herramientas\artefactos\mesa_de_prompts\aprobados.py V_T05          (una)
+Con el escalado automatico apagado, lo lanza el boton «Escalar todos» de la mesa (misma funcion `escalar_todos`).
 """
 if __name__ == "__main__":
     try:
@@ -213,11 +215,80 @@ def sincronizar_en_hilo(proy, item_id):
     threading.Thread(target=_t, daemon=True).start()
 
 
+def _huellas(*dirs):
+    """Marcas de tiempo de lo que se escribe (APROBADOS_1080 y TAKES_1080). Si cambia entre dos llamadas, HA HABIDO trabajo."""
+    out = {}
+    for d in dirs:
+        try:
+            for f in pathlib.Path(d).iterdir():
+                if f.suffix.lower() in (".mov", ".mp4"):
+                    out[str(f).lower()] = f.stat().st_mtime_ns
+        except OSError:
+            pass
+    return out
+
+
+def escalar_todos(proy, servidor="http://127.0.0.1:8765", avisa=None):
+    """ESCALADO EN SECUENCIA: una toma DETRAS DE OTRA, nunca dos a la vez.
+
+    Es lo que hace el boton «Escalar todos» de la mesa cuando el interruptor «Escalado auto» esta APAGADO
+    (p. ej. porque Claude esta ocupando la VRAM: si se escalaran a la vez que el modelo, pelearian por la GPU),
+    y lo mismo que `aprobados.py --todo`. Repasa las tarjetas V_T## en el orden de la secuencia; lo que ya esta
+    al dia se comprueba y se salta (no se re-escala ni se re-codifica nada).
+    `avisa(dict)` recibe {total, i, toma, estado, msg} de cada paso, para que la pagina lo cuente en vivo.
+    Devuelve {"tomas", "escalados", "al_dia", "sin_clip", "retirados", "errores"}.
+    Nota: el conteo de "escalado" vs "al dia" se hace comparando los archivos de salida; si a la vez esta
+    corriendo un escalado suelto (automatico encendido) el conteo puede desviarse en alguna toma."""
+    proy = pathlib.Path(proy).resolve()
+    tarjetas = sorted((proy / "_mesa_local" / "items").glob("V_T*.json"),
+                      key=lambda x: [int(t) for t in re.findall(r"\d+", x.stem)])
+    if avisa:
+        try:
+            avisa({"total": len(tarjetas), "i": 0, "estado": "empezando"})   # el total, desde el primer momento
+        except Exception:
+            pass
+    dirs = (proy / "APROBADOS_1080", proy / "TAKES_1080")
+    res = {"tomas": len(tarjetas), "escalados": [], "al_dia": 0, "sin_clip": 0, "retirados": 0, "errores": []}
+    for i, f in enumerate(tarjetas, 1):
+        if avisa:
+            try:
+                avisa({"total": len(tarjetas), "i": i, "toma": f.stem, "estado": "repasando"})
+            except Exception:
+                pass
+        antes = _huellas(*dirs)
+        try:
+            msg = sincronizar(proy, f.stem, servidor)
+        except Exception as e:
+            msg = "error: %s" % e
+        m = str(msg)
+        trabajo = _huellas(*dirs) != antes
+        if "sin clip" in m:
+            estado = "sin clip"
+            res["sin_clip"] += 1
+        elif "_retirados" in m:
+            estado = "retirado"
+            res["retirados"] += 1
+        elif m.startswith(("fall", "error", "falta el")):
+            estado = "error"
+            res["errores"].append(f.stem)
+        elif trabajo:
+            estado = "escalado"
+            res["escalados"].append(f.stem)
+        else:
+            estado = "al dia"
+            res["al_dia"] += 1
+        if avisa:
+            try:
+                avisa({"total": len(tarjetas), "i": i, "toma": f.stem, "estado": estado, "msg": m[:200]})
+            except Exception:
+                pass
+    return res
+
+
 if __name__ == "__main__":
     proy = pathlib.Path(".").resolve()
     if "--todo" in sys.argv:
-        for q in sorted((proy / "_mesa_local" / "items").glob("V_T*.json"), key=lambda x: [int(t) for t in re.findall(r"\d+", x.stem)]):
-            print(q.stem, "->", sincronizar(proy, q.stem), flush=True)
+        escalar_todos(proy, avisa=lambda d: print(d["toma"], "->", d["msg"], flush=True))
     else:
         for i in sys.argv[1:]:
             print(i, "->", sincronizar(proy, i))

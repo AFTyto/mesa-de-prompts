@@ -36,3 +36,6 @@ artefactos/mesa_de_prompts/docs/pdf_*.html
 artefactos/mesa_de_prompts/docs/PLAN_DEL_PDF.md
 artefactos/mesa_de_prompts/docs/linea_base_V565.json
 exr/_libs/
+
+# modelos ONNX que censo_identidades.py descarga solo la primera vez (38 MB)
+referencia/modelos/

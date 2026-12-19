@@ -1,7 +1,7 @@
 r"""Seedance 2.5 Pro por Magnific SIN node (mismo flujo que .claude/skills/ia-drama/scripts/seedance.mjs, en Python). Genera un lote en paralelo.
 Uso (desde la raiz del repo): python herramientas\video\seedance_lote.py <lote.json> [--solo T10]
 lote.json = lista de {key, out, prompt, refs:[png...], resolution:"720p", duration:4}. Las refs se citan en el prompt como @Image1, @Image2...
-Sube cada ref a Magnific (URL temporal), lanza la tarea, espera y baja el mp4 a `out` (si ya existe, lo salta: no se paga dos veces). Sin musica y sin efectos de sonido.
+Sube cada ref a Magnific (URL temporal), lanza la tarea, espera y baja el mp4 a `out` (si ya existe, lo salta: no se paga dos veces). Sin musica; sin efectos de sonido salvo que el job lleve "sound_effects": true (con true Seedance genera la VOZ del dialogo: sin eso el mp4 sale MUDO).
 La clave MAGNIFIC_API_KEY se lee del entorno o de la variable de usuario de Windows; nunca se imprime. Coste estimado ~0,55 $/s a 720p (la API no lo devuelve)."""
 import json
 import os
@@ -47,7 +47,7 @@ def una(job):
     path = f"/v1/ai/video/seedance-2-5-pro-{job.get('resolution', '720p')}"
     urls = [subir(r) for r in job["refs"]]
     body = {"prompt": job["prompt"], "reference_images": urls, "duration": int(job.get("duration", 4)), "aspect_ratio": "social_story_9_16",
-            "camera_fixed": False, "seed": -1, "sound_effects": False, "no_music": True, "output_format": "mp4"}
+            "camera_fixed": False, "seed": -1, "sound_effects": bool(job.get("sound_effects", False)), "no_music": True, "output_format": "mp4"}
     j = api(path, body)
     tid = (j.get("data") or j).get("task_id")
     if not tid:

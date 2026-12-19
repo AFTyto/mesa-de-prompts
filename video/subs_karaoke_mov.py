@@ -34,6 +34,13 @@ ap.add_argument("--cy", type=int, default=1480, help="y del centro del texto (el
 ap.add_argument("--tam", type=int, default=84)
 ap.add_argument("--maxpal", type=int, default=4)
 ap.add_argument("--fuente", default=None, help="carpeta con Montserrat-ExtraBold.ttf (por defecto C:/Windows/Fonts)")
+ap.add_argument("--fontname", default="Montserrat ExtraBold", help="nombre interno de la fuente (libass)")
+ap.add_argument("--fontfile", default="Montserrat-ExtraBold.ttf", help="fichero .ttf dentro de --fuente")
+ap.add_argument("--bold", type=int, default=0)
+ap.add_argument("--italic", type=int, default=0)
+ap.add_argument("--contorno", type=float, default=6)
+ap.add_argument("--sombra", type=float, default=3)
+ap.add_argument("--espaciado", type=float, default=0, help="separacion extra entre letras (px)")
 ap.add_argument("--color", default="F0FF00", help="amarillo de la palabra activa (RRGGBB)")
 ap.add_argument("--prueba", default=None)
 ap.add_argument("--grupos", default=None, help="txt con un cue por linea (cortes por sentido hechos a mano); las palabras deben coincidir una a una con las del guion")
@@ -319,7 +326,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Karaoke,Montserrat ExtraBold,{a.tam},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,6,3,5,40,40,0,1
+Style: Karaoke,{a.fontname},{a.tam},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,{-a.bold},{-a.italic},0,0,100,100,{a.espaciado},0,1,{a.contorno},{a.sombra},5,40,40,0,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -342,7 +349,7 @@ if rep_cortes:
 pathlib.Path(str(salida.with_suffix("")) + "_cues.txt").write_text("\n".join(txt_cues + ["", "AVISOS DE ALINEACION:"] + informe) + "\n", encoding="utf-8")
 
 import shutil
-origen_fuente = pathlib.Path(a.fuente or "C:/Windows/Fonts") / "Montserrat-ExtraBold.ttf"
+origen_fuente = pathlib.Path(a.fuente or "C:/Windows/Fonts") / a.fontfile
 fdir = ass.parent / "_fuentes_subs"
 fdir.mkdir(exist_ok=True)
 shutil.copy2(origen_fuente, fdir / origen_fuente.name)   # libass: la fuente al lado del .ass (evita los dos puntos de C: en el filtro)

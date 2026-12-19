@@ -5,6 +5,7 @@
 - **«Puerto 8765 en uso»**: la mesa ya está arrancada; ábrela en el navegador.
 - **Una tarjeta aparece aprobada antes de lo previsto**: Anton puede aprobarla desde la página. Antes de editar un prompt por script, **leer el estado de la tarjeta** y comprobar que cada sustitución encontró su texto (los scripts de ajuste usan `assert`).
 - **Una tarjeta de prueba pisa la oficial**: usa ids que no casen con `V_T\d+` (por ejemplo `V_T21B`) para que `aprobados.py` no la copie a `APROBADOS_1080/`.
+- **Un clip aprobado no se escala**: mira el interruptor **«Escalado auto» de la barra** — si está APAGADO (así se trabaja con Claude, que ocupa la VRAM) al aprobar no se escala nada: pulsa **«Escalar todos»** cuando la GPU esté libre. Si el interruptor está encendido y aun así no escala: ComfyUI cerrado → `aprobados.py --todo` desde el proyecto.
 - **Un clip de 360p aprobado no se escala**: ComfyUI cerrado. Ábrelo y lanza `aprobados.py --todo` desde el proyecto.
 
 ## Generación
